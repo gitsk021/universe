@@ -1,0 +1,6 @@
+services:
+  disha:
+    build: .
+    ports:
+      - "3000:80"
+      

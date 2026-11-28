@@ -1,0 +1,3658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DISHA — Healthcare Access · Voice-First Daily Companion</title>
+
+  <!--
+    DISHA — Complete Single-File Offline Frontend Prototype
+    Theme: Crisp White + Fresh Healthcare Green (#16A34A) + Warm Sunflower Yellow (#FACC15)
+    Action Buttons: Blue-to-Black gradient (#1D4ED8 -> #0F172A)
+    Zero external CDNs, zero API keys, zero external audio/image assets.
+    Powered by Web Speech API (SpeechRecognition + speechSynthesis), Web Audio API, and localStorage.
+  -->
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS — WHITE, HEALTHCARE GREEN, SUNFLOWER YELLOW, BLUE-BLACK
+       ========================================================================= */
+    :root {
+      --bg-page: #fbfdf9;
+      --bg-white: #ffffff;
+      --bg-subtle: #f7faf5;
+
+      --green-primary: #16a34a;
+      --green-dark: #15803d;
+      --green-deep: #14532d;
+      --green-tint: #dcfce7;
+      --green-soft: #f0fdf4;
+      --green-border: #86efac;
+
+      --yellow-primary: #facc15;
+      --yellow-dark: #ca8a04;
+      --yellow-deep: #854d0e;
+      --yellow-mid: #fef08a;
+      --yellow-tint: #fef9c3;
+      --yellow-soft: #fefce8;
+
+      --btn-grad: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
+      --btn-grad-hover: linear-gradient(135deg, #1e40af 0%, #020617 100%);
+
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --border-light: #e2e8f0;
+      --border-med: #cbd5e1;
+
+      --danger: #dc2626;
+      --danger-dark: #991b1b;
+      --danger-tint: #fef2f2;
+      --danger-border: #fecaca;
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+
+      --shadow-card: 0 8px 28px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(22, 163, 74, 0.06);
+      --shadow-btn: 0 6px 18px -4px rgba(29, 78, 216, 0.35);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* =========================================================================
+       2. RESET & BASE STYLES
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 0% 0%, rgba(254, 249, 195, 0.55) 0%, transparent 40%),
+        radial-gradient(circle at 100% 10%, rgba(220, 252, 231, 0.55) 0%, transparent 42%);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:active {
+      transform: scale(0.985);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       3. STICKY TOP NAVIGATION BAR
+       ========================================================================= */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 3px solid transparent;
+      border-image: linear-gradient(90deg, var(--green-primary) 0%, var(--yellow-primary) 50%, var(--green-primary) 100%) 1;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    .navbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--green-primary) 0%, var(--green-dark) 62%, var(--yellow-primary) 140%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
+      border: 2px solid var(--yellow-mid);
+      flex-shrink: 0;
+    }
+
+    .brand-text-wrap {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      color: var(--green-deep);
+      line-height: 1.05;
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* 3-Step Interactive Progress Stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      padding: 5px;
+      border-radius: 999px;
+      border: 1.5px solid var(--green-tint);
+    }
+
+    .step-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-body);
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .step-btn:hover {
+      background: var(--yellow-tint);
+      color: var(--text-main);
+    }
+
+    .step-btn.active {
+      background: var(--green-primary);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+    }
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--yellow-mid);
+      color: var(--text-main);
+      font-size: 0.75rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn.active .step-num {
+      background: var(--yellow-primary);
+      color: #0f172a;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lang-select {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--green-border);
+      background: var(--green-soft);
+      color: var(--green-deep);
+      font-size: 0.82rem;
+      font-weight: 700;
+      min-height: 38px;
+      cursor: pointer;
+    }
+
+    .btn-demo-fill {
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--yellow-tint);
+      color: var(--yellow-deep);
+      border: 1.5px solid var(--yellow-primary);
+      font-size: 0.8rem;
+      font-weight: 800;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-demo-fill:hover {
+      background: var(--yellow-mid);
+    }
+
+    /* =========================================================================
+       4. MAIN PAGE CONTAINER & SMOOTH TRANSITIONS
+       ========================================================================= */
+    .main-wrap {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 22px 20px 44px;
+    }
+
+    .page-view {
+      display: none;
+      animation: pageFadeIn 0.3s ease;
+    }
+
+    .page-view.active {
+      display: block;
+    }
+
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Exact 1/3 Left Box + 2/3 Right Info Layout (Pages 1 & 2) */
+    .one-third-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 35%) minmax(0, 65%);
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* =========================================================================
+       5. CARDS, BUTTONS & REUSABLE VOICE INPUTS
+       ========================================================================= */
+    .form-box-card {
+      background: var(--bg-white);
+      border: 2px solid var(--green-border);
+      border-top: 6px solid var(--green-primary);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+
+    .box-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 2px dashed var(--yellow-primary);
+    }
+
+    .box-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--green-deep);
+    }
+
+    .btn-listen {
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--yellow-tint) 0%, var(--green-tint) 100%);
+      color: var(--green-deep);
+      border: 1.5px solid var(--green-primary);
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.12);
+    }
+
+    .btn-listen:hover {
+      background: linear-gradient(135deg, var(--yellow-mid) 0%, #bbf7d0 100%);
+    }
+
+    .btn-listen.speaking {
+      background: var(--green-primary);
+      color: #ffffff;
+      border-color: var(--green-dark);
+    }
+
+    /* Blue-to-Black Shaded Primary Action Buttons */
+    .btn-blue-black {
+      background: var(--btn-grad);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 13px 20px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-btn);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      letter-spacing: 0.01em;
+    }
+
+    .btn-blue-black:hover {
+      background: var(--btn-grad-hover);
+      box-shadow: 0 8px 22px -4px rgba(15, 23, 42, 0.48);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .btn-secondary {
+      background: var(--bg-white);
+      color: var(--text-main);
+      border: 1.5px solid var(--border-med);
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 10px 15px;
+      border-radius: 11px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--green-primary);
+      background: var(--green-soft);
+    }
+
+    .btn-green-sm {
+      background: var(--green-primary);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 8px 13px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+    }
+
+    .btn-green-sm:hover {
+      background: var(--green-dark);
+    }
+
+    .btn-yellow-sm {
+      background: var(--yellow-tint);
+      color: var(--yellow-deep);
+      border: 1.5px solid var(--yellow-primary);
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+    }
+
+    .btn-yellow-sm:hover {
+      background: var(--yellow-mid);
+    }
+
+    .btn-danger-sm {
+      background: var(--danger);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 8px 13px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      text-decoration: none;
+    }
+
+    .btn-danger-sm:hover {
+      background: var(--danger-dark);
+    }
+
+    /* Form Fields with Integrated Right-Side Mic Button */
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 5px;
+    }
+
+    .field-hint-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--green-dark);
+    }
+
+    .input-mic-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-mic-wrap input,
+    .input-mic-wrap select,
+    .input-mic-wrap textarea {
+      width: 100%;
+      padding: 11px 48px 11px 13px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-med);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .input-mic-wrap textarea {
+      resize: vertical;
+      min-height: 92px;
+      padding-top: 11px;
+    }
+
+    .input-mic-wrap input:focus,
+    .input-mic-wrap select:focus,
+    .input-mic-wrap textarea:focus {
+      background: var(--bg-white);
+      border-color: var(--green-primary);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+      outline: none;
+    }
+
+    .mic-icon-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--yellow-tint);
+      color: var(--green-deep);
+      border: 1.5px solid var(--yellow-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      z-index: 2;
+    }
+
+    .textarea-mic-wrap .mic-icon-btn {
+      top: 8px;
+      transform: none;
+    }
+
+    .mic-icon-btn:hover {
+      background: var(--yellow-mid);
+      border-color: var(--green-primary);
+    }
+
+    .mic-icon-btn.listening {
+      background: var(--green-primary);
+      color: #ffffff;
+      border-color: var(--green-dark);
+      animation: micPulse 1.1s infinite;
+    }
+
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+      70% { box-shadow: 0 0 0 11px rgba(22, 163, 74, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+    }
+
+    /* Gender Pills + Right Mic */
+    .gender-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gender-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex: 1;
+    }
+
+    .gender-pill {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-med);
+      background: var(--bg-subtle);
+      color: var(--text-body);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .gender-pill:hover {
+      border-color: var(--green-primary);
+      background: var(--green-soft);
+    }
+
+    .gender-pill.selected {
+      background: var(--green-primary);
+      color: #ffffff;
+      border-color: var(--green-dark);
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);
+    }
+
+    .mic-inline-btn {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: var(--yellow-tint);
+      color: var(--green-deep);
+      border: 1.5px solid var(--yellow-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .mic-inline-btn:hover {
+      background: var(--yellow-mid);
+      border-color: var(--green-primary);
+    }
+
+    .mic-inline-btn.listening {
+      background: var(--green-primary);
+      color: #ffffff;
+      animation: micPulse 1.1s infinite;
+    }
+
+    /* =========================================================================
+       6. RIGHT INFO SHOWCASE PANELS (PAGES 1 & 2)
+       ========================================================================= */
+    .showcase-panel {
+      background: linear-gradient(145deg, var(--green-soft) 0%, var(--bg-white) 48%, var(--yellow-soft) 100%);
+      border: 2px solid var(--green-tint);
+      border-radius: var(--radius-md);
+      padding: 28px 30px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .showcase-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--yellow-tint);
+      border: 1.5px solid var(--yellow-primary);
+      color: var(--yellow-deep);
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(1.85rem, 3vw, 2.45rem);
+      font-weight: 900;
+      color: var(--green-deep);
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+    }
+
+    .hero-tagline {
+      margin: 6px 0 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-body);
+    }
+
+    .five-line-box {
+      background: var(--bg-white);
+      border: 1.5px solid var(--green-border);
+      border-left: 5px solid var(--yellow-primary);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin: 18px 0;
+      box-shadow: 0 3px 12px rgba(22, 163, 74, 0.06);
+    }
+
+    .five-line-heading {
+      margin: 0 0 12px;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--green-dark);
+    }
+
+    .five-line-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .five-line-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+
+    .line-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--green-tint);
+      color: var(--green-deep);
+      border: 1.5px solid var(--green-primary);
+      font-size: 0.76rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .beneficiary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .beneficiary-pill {
+      background: var(--bg-white);
+      border: 1.5px solid var(--yellow-primary);
+      border-radius: 13px;
+      padding: 12px 10px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .beneficiary-pill span {
+      display: block;
+    }
+
+    .beneficiary-emoji {
+      font-size: 1.45rem;
+      margin-bottom: 4px;
+    }
+
+    .beneficiary-name {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--green-deep);
+      line-height: 1.25;
+    }
+
+    .voice-typing-note {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: var(--green-tint);
+      color: var(--green-deep);
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Page 2 Suggested Badge & Classification Cards */
+    .suggested-badge-box {
+      background: linear-gradient(90deg, var(--yellow-tint), var(--green-soft));
+      border: 1.5px solid var(--yellow-primary);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 14px;
+    }
+
+    .suggested-label {
+      display: block;
+      font-size: 0.71rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--yellow-deep);
+    }
+
+    .suggested-value {
+      display: block;
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: var(--green-deep);
+      margin-top: 2px;
+    }
+
+    .age-class-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .age-class-card {
+      background: var(--bg-white);
+      border: 1.5px solid var(--green-border);
+      border-radius: 14px;
+      padding: 14px 15px;
+    }
+
+    .age-class-card.featured-demo {
+      border: 2px solid var(--green-primary);
+      background: linear-gradient(135deg, var(--bg-white) 65%, var(--yellow-soft) 100%);
+    }
+
+    .age-range-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--yellow-tint);
+      color: var(--yellow-deep);
+      border: 1px solid var(--yellow-primary);
+      margin-bottom: 5px;
+    }
+
+    .live-demo-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-primary);
+      color: #ffffff;
+      margin-left: 5px;
+    }
+
+    .age-class-card h4 {
+      margin: 2px 0 4px;
+      font-size: 0.93rem;
+      font-weight: 800;
+      color: var(--green-deep);
+    }
+
+    .age-class-card p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--text-body);
+    }
+
+    .form-btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* =========================================================================
+       7. PAGE 3 — LIVE WORKSPACE, NATURAL VOICE BAR & 2 FULL WORKING MODES
+       ========================================================================= */
+    .p3-top-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 40%) minmax(0, 60%);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .card-white {
+      background: var(--bg-white);
+      border: 1.5px solid var(--green-border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-voice-hero {
+      background: linear-gradient(135deg, var(--yellow-soft) 0%, var(--bg-white) 52%, var(--green-soft) 100%);
+      border: 2px solid var(--yellow-primary);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card-section-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--green-deep);
+    }
+
+    .guardian-linked-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--green-tint);
+      border: 1.5px solid var(--green-primary);
+      color: var(--green-deep);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .guardian-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .guardian-grid .full-span {
+      grid-column: 1 / -1;
+    }
+
+    /* Natural Voice Reminder Command Bar */
+    .voice-cmd-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      margin-bottom: 11px;
+    }
+
+    .btn-speak-big {
+      padding: 12px 18px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--green-primary) 0%, var(--green-dark) 100%);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      border: 2px solid var(--yellow-primary);
+      box-shadow: 0 5px 15px rgba(22, 163, 74, 0.28);
+    }
+
+    .btn-speak-big:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-speak-big.listening {
+      background: var(--danger);
+      border-color: var(--yellow-mid);
+      animation: micPulse 1s infinite;
+    }
+
+    .voice-text-form {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+    }
+
+    .voice-text-form input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--green-border);
+      background: var(--bg-white);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .voice-text-form input:focus {
+      border-color: var(--green-primary);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+    }
+
+    .demo-chips-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--yellow-deep);
+      margin-bottom: 7px;
+      display: block;
+    }
+
+    .demo-voice-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .voice-chip {
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: var(--bg-white);
+      border: 1.5px solid var(--green-border);
+      color: var(--green-deep);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .voice-chip:hover {
+      background: var(--yellow-tint);
+      border-color: var(--yellow-dark);
+    }
+
+    .voice-feedback-line {
+      margin-top: 10px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      background: var(--bg-white);
+      border: 1px solid var(--green-tint);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--green-dark);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Section 2: Working Category Switcher */
+    .mode-switcher-card {
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 18px;
+    }
+
+    .working-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .working-tab {
+      padding: 15px 18px;
+      border-radius: 14px;
+      border: 2px solid var(--border-med);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .working-tab:hover {
+      border-color: var(--green-primary);
+      background: var(--green-soft);
+    }
+
+    .working-tab.active {
+      background: linear-gradient(135deg, var(--green-primary) 0%, var(--green-dark) 100%);
+      color: #ffffff;
+      border-color: var(--yellow-primary);
+      box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.45);
+    }
+
+    .working-tab-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .working-tab-emoji {
+      font-size: 1.8rem;
+      line-height: 1;
+    }
+
+    .working-tab-title {
+      display: block;
+      font-size: 1.04rem;
+      font-weight: 900;
+    }
+
+    .working-tab-desc {
+      display: block;
+      font-size: 0.78rem;
+      opacity: 0.88;
+      margin-top: 2px;
+    }
+
+    .working-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--yellow-primary);
+      color: #0f172a;
+      font-size: 0.71rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .other-cats-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-med);
+    }
+
+    .other-cats-label {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .other-cat-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--yellow-soft);
+      border: 1.5px solid var(--yellow-mid);
+      color: var(--text-body);
+      font-size: 0.77rem;
+      font-weight: 700;
+    }
+
+    .other-cat-btn:hover {
+      background: var(--yellow-tint);
+      border-color: var(--yellow-dark);
+      color: var(--text-main);
+    }
+
+    /* Section 3: Live Two-Column Working Workspace */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.9fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Add Custom Reminder Inline Form */
+    .add-rem-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(130px, 1fr) 122px auto;
+      gap: 8px;
+      background: var(--green-soft);
+      border: 1.5px solid var(--green-tint);
+      padding: 12px;
+      border-radius: 13px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    .add-rem-form select,
+    .add-rem-form input[type="time"] {
+      padding: 10px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-med);
+      background: var(--bg-white);
+      font-size: 0.84rem;
+      font-weight: 700;
+      min-height: 44px;
+    }
+
+    /* Reminder Schedule List */
+    .schedule-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .rem-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border-light);
+      background: var(--bg-white);
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .rem-row:hover {
+      border-color: var(--green-border);
+    }
+
+    .rem-row.ringing {
+      border: 2px solid var(--yellow-dark);
+      background: var(--yellow-soft);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.25);
+    }
+
+    .rem-row.done {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+    }
+
+    .rem-row.missed {
+      background: var(--danger-tint);
+      border-color: var(--danger-border);
+    }
+
+    .rem-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rem-check {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--green-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .rem-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rem-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .rem-time {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: var(--green-deep);
+      background: var(--yellow-tint);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .type-badge {
+      font-size: 0.69rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    /* Color-Coded Sub-Category Tags */
+    .tag-medicine { background: #fee2e2; color: #991b1b; }
+    .tag-doctor { background: #dbeafe; color: #1e40af; }
+    .tag-yoga { background: #dcfce7; color: #166534; }
+    .tag-meals { background: #fef3c7; color: #92400e; }
+    .tag-sleep { background: #ede9fe; color: #5b21b6; }
+    .tag-school { background: #dbeafe; color: #1e3a8a; }
+    .tag-academics { background: #dcfce7; color: #166534; }
+    .tag-sports { background: #fef08a; color: #854d0e; }
+    .tag-gaming { background: #fce7f3; color: #9d174d; }
+    .tag-custom { background: #f1f5f9; color: #334155; }
+
+    .status-tag-done {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-primary);
+      color: #ffffff;
+    }
+
+    .status-tag-missed {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .rem-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+
+    .rem-row.done .rem-title {
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+
+    .rem-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-del {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid var(--border-med);
+      color: var(--text-muted);
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-del:hover {
+      background: var(--danger-tint);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    /* Right Column: Live Voice Check-In & Relative Escalation Panel */
+    .monitor-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ringing-card {
+      background: linear-gradient(155deg, var(--green-soft) 0%, var(--bg-white) 55%, var(--yellow-soft) 100%);
+      border: 2px solid var(--green-primary);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .ringing-card.active-ring {
+      border-color: var(--yellow-dark);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.25);
+    }
+
+    .ringing-card.alert-mode {
+      background: var(--danger-tint);
+      border-color: var(--danger);
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
+    }
+
+    .ring-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ring-pill {
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--green-tint);
+      color: var(--green-deep);
+    }
+
+    .ring-pill.live {
+      background: var(--yellow-primary);
+      color: #0f172a;
+    }
+
+    .ring-pill.danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .ring-countdown-num {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--green-deep);
+    }
+
+    .ring-task-display {
+      font-size: 1.04rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin: 4px 0 6px;
+    }
+
+    .ring-spoken-quote {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text-body);
+      background: var(--bg-white);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .countdown-track {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.1);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .countdown-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--green-primary), var(--yellow-primary));
+      transition: width 0.35s linear, background 0.2s ease;
+    }
+
+    .countdown-fill.urgent {
+      background: var(--danger);
+    }
+
+    .ring-action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    /* Emergency Relative Alert Card (Red Escalation Box) */
+    .emergency-alert-card {
+      display: none;
+      background: var(--danger-tint);
+      border: 2px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      animation: pageFadeIn 0.25s ease;
+    }
+
+    .emergency-alert-card.visible {
+      display: block;
+    }
+
+    .emergency-alert-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      font-weight: 900;
+      color: var(--danger-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .emergency-sms-box {
+      background: var(--bg-white);
+      border: 1px solid var(--danger-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-main);
+      margin: 8px 0 12px;
+      line-height: 1.45;
+    }
+
+    .emergency-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Compliance Progress & Activity Log */
+    .compliance-card {
+      background: var(--bg-white);
+      border: 1.5px solid var(--green-border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .comp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--green-deep);
+    }
+
+    .comp-track {
+      height: 12px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      border: 1px solid var(--green-tint);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .comp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green-primary), #22c55e);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .log-item {
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-left: 4px solid var(--green-primary);
+      font-size: 0.79rem;
+    }
+
+    .log-item.log-alert {
+      background: var(--danger-tint);
+      border-left-color: var(--danger);
+    }
+
+    .log-item.log-info {
+      background: var(--yellow-soft);
+      border-left-color: var(--yellow-dark);
+    }
+
+    .log-time {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-right: 6px;
+    }
+
+    /* =========================================================================
+       8. OTHER CATEGORY PREVIEW MODAL & TOAST BANNER
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-white);
+      border: 2px solid var(--green-primary);
+      border-top: 6px solid var(--yellow-primary);
+      border-radius: var(--radius-lg);
+      max-width: 560px;
+      width: 100%;
+      padding: 22px 24px;
+      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.25);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      max-width: 400px;
+      padding: 12px 16px;
+      border-radius: 13px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      border-left: 5px solid var(--yellow-primary);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.3);
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
+      animation: pageFadeIn 0.2s ease;
+    }
+
+    .toast.toast-green { border-left-color: var(--green-primary); }
+    .toast.toast-red { background: #7f1d1d; border-left-color: var(--yellow-primary); }
+
+    /* =========================================================================
+       9. RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
+       ========================================================================= */
+    @media (max-width: 1060px) {
+      .one-third-layout,
+      .p3-top-grid,
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+      .beneficiary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .navbar-inner {
+        padding: 10px 14px;
+      }
+      .stepper {
+        width: 100%;
+        justify-content: space-between;
+        overflow-x: auto;
+      }
+      .step-btn {
+        padding: 7px 10px;
+        font-size: 0.76rem;
+      }
+      .working-tabs,
+      .age-class-grid,
+      .guardian-grid,
+      .add-rem-form,
+      .ring-action-grid {
+        grid-template-columns: 1fr;
+      }
+      .voice-cmd-row {
+        flex-direction: column;
+      }
+      .rem-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .rem-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .showcase-panel {
+        padding: 20px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== STICKY TOP NAVIGATION BAR ==================== -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <!-- Left: DISHA Logo Badge -->
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v1a7 7 0 0 1-14 0v-1"></path>
+            <path d="M12 18v4"></path>
+            <path d="M8 22h8"></path>
+          </svg>
+        </div>
+        <div class="brand-text-wrap">
+          <h1 class="brand-name">DISHA</h1>
+          <span class="brand-sub">Healthcare Access &middot; Voice Companion</span>
+        </div>
+      </div>
+
+      <!-- Center: Interactive 3-Step Progress Stepper -->
+      <nav class="stepper" aria-label="3-Step Disha Progress">
+        <button type="button" class="step-btn active" data-goto="1">
+          <span class="step-num">1</span> Registration
+        </button>
+        <button type="button" class="step-btn" data-goto="2">
+          <span class="step-num">2</span> About &amp; Category
+        </button>
+        <button type="button" class="step-btn" data-goto="3">
+          <span class="step-num">3</span> Live Workspace
+        </button>
+      </nav>
+
+      <!-- Right: Language Selector + Judge Quick Demo Fill -->
+      <div class="nav-right">
+        <select id="globalLang" class="lang-select" aria-label="Select voice language">
+          <option value="hi-IN">Hindi / Hinglish</option>
+          <option value="en-IN">English (India)</option>
+          <option value="bn-IN">Bengali (বাংলা)</option>
+          <option value="ta-IN">Tamil (தமிழ்)</option>
+        </select>
+
+        <button id="judgeDemoFillBtn" type="button" class="btn-demo-fill" title="Auto-fill sample details for quick judge walkthrough">
+          &#9889; Judge Demo Fill
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="main-wrap">
+
+    <!-- =====================================================================
+         PAGE 1: LOGIN / REGISTRATION PAGE (1/3 LEFT BOX + 2/3 RIGHT INFO)
+         ===================================================================== -->
+    <section id="page1" class="page-view active" aria-label="Page 1 Personal Registration">
+      <div class="one-third-layout">
+
+        <!-- LEFT SIDE: 1/3 Page Size Personal Registration Box -->
+        <div class="form-box-card">
+          <div class="box-top-bar">
+            <h2 class="box-title">Personal Registration</h2>
+            <button id="listenPage1BoxBtn" type="button" class="btn-listen">
+              &#128266; Listen Box
+            </button>
+          </div>
+
+          <form id="page1Form" novalidate>
+            <!-- 1. Full Name -->
+            <div class="field-group">
+              <label class="field-label" for="regName">
+                <span>1. Full Name</span>
+                <span class="field-hint-tag">Type or Tap Mic</span>
+              </label>
+              <div class="input-mic-wrap">
+                <input id="regName" type="text" placeholder="e.g., Ramesh Kumar / Aarav" autocomplete="name" required />
+                <button type="button" class="mic-icon-btn field-mic" data-target="regName" data-type="text" title="Speak Full Name" aria-label="Speak Full Name">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- 2. Age Category (Exact 8 Ranges + Smart Spoken Age Mapping) -->
+            <div class="field-group">
+              <label class="field-label" for="regAge">
+                <span>2. Age Category</span>
+                <span class="field-hint-tag">Say age like "65" or "10"</span>
+              </label>
+              <div class="input-mic-wrap">
+                <select id="regAge" required>
+                  <option value="">-- Select Age Category --</option>
+                  <option value="5 to 12 (Child)">5 to 12 (Child)</option>
+                  <option value="12 to 18 (Teen / School)">12 to 18 (Teen / School)</option>
+                  <option value="18 to 25 (College / Youth)">18 to 25 (College / Youth)</option>
+                  <option value="25 to 35 (Young Adult)">25 to 35 (Young Adult)</option>
+                  <option value="35 to 45 (Adult)">35 to 45 (Adult)</option>
+                  <option value="45 to 55 (Mid-Age)">45 to 55 (Mid-Age)</option>
+                  <option value="55 to 70 (Senior Citizen)">55 to 70 (Senior Citizen)</option>
+                  <option value="70 and above (Elder Care)">70 and above (Elder Care)</option>
+                </select>
+                <button type="button" class="mic-icon-btn field-mic" data-target="regAge" data-type="age" title="Speak Your Age" aria-label="Speak Your Age">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- 3. Phone Number (10-digit + Hindi/English digit parser) -->
+            <div class="field-group">
+              <label class="field-label" for="regPhone">
+                <span>3. Phone Number</span>
+                <span class="field-hint-tag">10 digits</span>
+              </label>
+              <div class="input-mic-wrap">
+                <input id="regPhone" type="tel" maxlength="10" inputmode="numeric" placeholder="e.g., 9876543210" required />
+                <button type="button" class="mic-icon-btn field-mic" data-target="regPhone" data-type="phone" title="Speak Phone Number" aria-label="Speak Phone Number">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- 4. Gender (Pills + Right Mic) -->
+            <div class="field-group">
+              <label class="field-label">
+                <span>4. Gender</span>
+                <span class="field-hint-tag">Male / Female / Other</span>
+              </label>
+              <div class="gender-row">
+                <div class="gender-pills" role="radiogroup" aria-label="Gender selection">
+                  <button type="button" class="gender-pill" data-gender="Male">Male</button>
+                  <button type="button" class="gender-pill" data-gender="Female">Female</button>
+                  <button type="button" class="gender-pill" data-gender="Other">Other</button>
+                </div>
+                <button type="button" class="mic-inline-btn field-mic" data-target="gender" data-type="gender" title="Speak Gender" aria-label="Speak Gender">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- 5. City -->
+            <div class="field-group">
+              <label class="field-label" for="regCity">
+                <span>5. City / Town</span>
+                <span class="field-hint-tag">Speak or Type</span>
+              </label>
+              <div class="input-mic-wrap">
+                <input id="regCity" type="text" placeholder="e.g., Kolkata / Patna / Delhi" required />
+                <button type="button" class="mic-icon-btn field-mic" data-target="regCity" data-type="text" title="Speak City Name" aria-label="Speak City Name">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- Blue-to-Black Shaded Registration Submit Button -->
+            <button type="submit" class="btn-blue-black btn-full" style="margin-top: 6px;">
+              Register &amp; Next &rarr;
+            </button>
+          </form>
+        </div>
+
+        <!-- RIGHT SIDE: 2/3 Width DISHA Introduction Panel -->
+        <div class="showcase-panel">
+          <div class="showcase-head">
+            <div>
+              <span class="hero-eyebrow">&#10024; Theme: Healthcare Access &middot; Voice-First India</span>
+              <h2 class="hero-title">DISHA</h2>
+              <p class="hero-tagline">Speak Naturally. Stay Healthy on Time. Keep Your Family Connected.</p>
+            </div>
+            <button id="listenAboutDishaBtn" type="button" class="btn-listen">
+              &#128266; Listen About Disha
+            </button>
+          </div>
+
+          <!-- EXACTLY 5 Concise, Impactful Lines -->
+          <div class="five-line-box">
+            <h3 class="five-line-heading">What is DISHA &amp; How It Helps People</h3>
+            <ol class="five-line-list">
+              <li>
+                <span class="line-num">1</span>
+                <span>Disha is a voice-first health and daily routine companion built for every Indian family.</span>
+              </li>
+              <li>
+                <span class="line-num">2</span>
+                <span>People who cannot read English or type easily can simply speak to set reminders and fill details.</span>
+              </li>
+              <li>
+                <span class="line-num">3</span>
+                <span>It speaks timely reminders for medicines, doctor visits, meals, yoga, study, and proper sleep.</span>
+              </li>
+              <li>
+                <span class="line-num">4</span>
+                <span>If a senior citizen or patient misses an important reminder, Disha immediately alerts their family relative.</span>
+              </li>
+              <li>
+                <span class="line-num">5</span>
+                <span>One simple voice app connects senior citizens, children, students, pregnant women, and working adults.</span>
+              </li>
+            </ol>
+          </div>
+
+          <!-- 4-Pill Core Beneficiaries Strip -->
+          <div class="beneficiary-strip">
+            <div class="beneficiary-pill">
+              <span class="beneficiary-emoji" aria-hidden="true">&#128116;</span>
+              <span class="beneficiary-name">Senior Citizens</span>
+            </div>
+            <div class="beneficiary-pill">
+              <span class="beneficiary-emoji" aria-hidden="true">&#127890;</span>
+              <span class="beneficiary-name">Children &amp; Students</span>
+            </div>
+            <div class="beneficiary-pill">
+              <span class="beneficiary-emoji" aria-hidden="true">&#129328;</span>
+              <span class="beneficiary-name">Medical / Pregnant Care</span>
+            </div>
+            <div class="beneficiary-pill">
+              <span class="beneficiary-emoji" aria-hidden="true">&#128188;</span>
+              <span class="beneficiary-name">Working Professionals</span>
+            </div>
+          </div>
+
+          <div class="voice-typing-note">
+            <span>&#127908;</span>
+            <span>Every box supports <strong>both Voice Input and Typing</strong> &mdash; tap <strong>"Listen Box"</strong> anytime to hear instructions read aloud in Hindi, English, Bengali, or Tamil.</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 2: ABOUT USER & CATEGORY CLASSIFICATION (1/3 LEFT + 2/3 RIGHT)
+         ===================================================================== -->
+    <section id="page2" class="page-view" aria-label="Page 2 About User and Category">
+      <div class="one-third-layout">
+
+        <!-- LEFT SIDE: 1/3 Page Size About User Box -->
+        <div class="form-box-card">
+          <div class="box-top-bar">
+            <h2 class="box-title">Tell Disha About You</h2>
+            <button id="listenPage2BoxBtn" type="button" class="btn-listen">
+              &#128266; Listen Box
+            </button>
+          </div>
+
+          <!-- Auto-Suggested Category Badge based on Page 1 Age -->
+          <div class="suggested-badge-box">
+            <span class="suggested-label">Suggested Category (Based on Your Age)</span>
+            <span id="suggestedCategoryText" class="suggested-value">Senior Citizen (Full Working Demo)</span>
+          </div>
+
+          <form id="page2Form" novalidate>
+            <!-- Category Selector -->
+            <div class="field-group">
+              <label class="field-label" for="userCategory">
+                <span>Choose Your Category</span>
+                <span class="field-hint-tag">Auto-opens on Page 3</span>
+              </label>
+              <div class="input-mic-wrap">
+                <select id="userCategory" required>
+                  <option value="Senior Citizen (Full Working Demo)">Senior Citizen (Full Working Demo)</option>
+                  <option value="Children / School Student (Full Working Demo)">Children / School Student (Full Working Demo)</option>
+                  <option value="College Student">College Student</option>
+                  <option value="Working Professional">Working Professional</option>
+                  <option value="Pregnant Women / Medical Condition">Pregnant Women / Medical Condition</option>
+                  <option value="Other / Custom">Other / Custom</option>
+                </select>
+                <button type="button" class="mic-icon-btn field-mic" data-target="userCategory" data-type="category" title="Speak Your Category" aria-label="Speak Your Category">&#127908;</button>
+              </div>
+            </div>
+
+            <!-- About Me Textarea + Right Mic -->
+            <div class="field-group">
+              <label class="field-label" for="aboutMeText">
+                <span>About Me (Health Needs / Daily Routine)</span>
+                <span class="field-hint-tag">Speak or Type</span>
+              </label>
+              <div class="input-mic-wrap textarea-mic-wrap">
+                <textarea id="aboutMeText" placeholder="Write or speak what you do, your health needs, or daily timings..."></textarea>
+                <button type="button" class="mic-icon-btn field-mic" data-target="aboutMeText" data-type="append" title="Speak About Yourself" aria-label="Speak About Yourself">&#127908;</button>
+              </div>
+            </div>
+
+            <div class="form-btn-row">
+              <button id="backToPage1Btn" type="button" class="btn-secondary">
+                &larr; Back
+              </button>
+              <button type="submit" class="btn-blue-black" style="flex: 1;">
+                Save &amp; Next &rarr;
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- RIGHT SIDE: 2/3 Width Benefits, Time-Saver & Classification Overview -->
+        <div class="showcase-panel">
+          <div class="showcase-head">
+            <div>
+              <span class="hero-eyebrow">&#127807; Smart Personalisation &amp; Family Peace of Mind</span>
+              <h2 class="hero-title" style="font-size: clamp(1.6rem, 2.5vw, 2.1rem);">Why Disha? Benefits &amp; Time Saver</h2>
+              <p id="page2WelcomeNote" class="hero-tagline">Tailored automatically to your age, language, and daily health routine.</p>
+            </div>
+            <button id="listenBenefitsBtn" type="button" class="btn-listen">
+              &#128266; Listen Benefits
+            </button>
+          </div>
+
+          <!-- EXACTLY 6 Clear, Scannable Benefit Lines -->
+          <div class="five-line-box">
+            <h3 class="five-line-heading">How Disha Saves Time &amp; Improves Health Every Day</h3>
+            <ol class="five-line-list">
+              <li>
+                <span class="line-num">1</span>
+                <span><strong>Zero-Typing Time Saver:</strong> Set any medicine, meal, or tuition reminder in 3 seconds just by speaking naturally.</span>
+              </li>
+              <li>
+                <span class="line-num">2</span>
+                <span><strong>Never Miss Critical Medicines:</strong> Disha speaks clearly in your own language instead of showing silent English pop-ups.</span>
+              </li>
+              <li>
+                <span class="line-num">3</span>
+                <span><strong>Instant Family Safety Net:</strong> If an elder misses a dose or doctor check-in, their linked relative is alerted automatically.</span>
+              </li>
+              <li>
+                <span class="line-num">4</span>
+                <span><strong>Healthy Habits for Children:</strong> Balances school, tuition, outdoor sports, limited gaming, proper meals, and timely sleep.</span>
+              </li>
+              <li>
+                <span class="line-num">5</span>
+                <span><strong>Works Offline Without Paid APIs:</strong> Built for every Indian household phone with clean local storage and zero monthly cost.</span>
+              </li>
+              <li>
+                <span class="line-num">6</span>
+                <span><strong>One App for the Entire Home:</strong> Automatically classifies every age group so no family member feels left behind.</span>
+              </li>
+            </ol>
+          </div>
+
+          <!-- Category Classification Cards -->
+          <div class="age-class-grid">
+            <div class="age-class-card featured-demo">
+              <span class="age-range-pill">Age 55+</span>
+              <span class="live-demo-tag">Live Demo on Page 3</span>
+              <h4>&#128116; Senior Citizens &amp; Elder Care</h4>
+              <p>Timely spoken reminders for BP/sugar medicines, doctor visits, yoga &amp; meditation, meals, sleep, plus instant missed-dose relative alerts.</p>
+            </div>
+
+            <div class="age-class-card featured-demo">
+              <span class="age-range-pill">Age 5 &ndash; 18</span>
+              <span class="live-demo-tag">Live Demo on Page 3</span>
+              <h4>&#127890; Children &amp; School Students</h4>
+              <p>Friendly spoken schedules for school prep, evening tuition, outdoor sports, controlled gaming breaks, dinner, and fixed bedtime.</p>
+            </div>
+
+            <div class="age-class-card">
+              <span class="age-range-pill">Age 18 &ndash; 25</span>
+              <h4>&#127891; College Students</h4>
+              <p>Lecture alerts, lab manuals, project submission deadlines, exam study blocks, and hostel meal/sleep consistency.</p>
+            </div>
+
+            <div class="age-class-card">
+              <span class="age-range-pill">Age 25 &ndash; 55</span>
+              <h4>&#128188; Professionals, Business &amp; Pregnant Care</h4>
+              <p>Meeting &amp; hydration breaks, daily credit-debit voice notes, and antenatal supplement &amp; doctor check-up tracking.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 3: CUSTOMISATION, RELATIVE WATCHER & 2 LIVE WORKING MODES
+         ===================================================================== -->
+    <section id="page3" class="page-view" aria-label="Page 3 Live Workspace and Judge Showcase">
+
+      <!-- SECTION 1: TOP 2-COLUMN BAR (RELATIVE SETUP + NATURAL VOICE REMINDER BAR) -->
+      <div class="p3-top-grid">
+
+        <!-- Card A: Emergency Relative & Watcher Setup -->
+        <div class="card-white">
+          <div class="card-section-head">
+            <h2 class="card-section-title">&#128106; Emergency Relative &amp; Watcher</h2>
+            <span id="guardianLinkedBadge" class="guardian-linked-badge">
+              &#9989; Guardian Linked
+            </span>
+          </div>
+
+          <form id="guardianForm" class="guardian-grid">
+            <div class="field-group" style="margin-bottom: 0;">
+              <label class="field-label" for="relName">Relative / Guardian Name</label>
+              <div class="input-mic-wrap">
+                <input id="relName" type="text" placeholder="e.g., Rohit Sharma" required />
+                <button type="button" class="mic-icon-btn field-mic" data-target="relName" data-type="text" title="Speak Relative Name" aria-label="Speak Relative Name">&#127908;</button>
+              </div>
+            </div>
+
+            <div class="field-group" style="margin-bottom: 0;">
+              <label class="field-label" for="relPhone">Emergency Phone No.</label>
+              <div class="input-mic-wrap">
+                <input id="relPhone" type="tel" maxlength="10" inputmode="numeric" placeholder="e.g., 9811223344" required />
+                <button type="button" class="mic-icon-btn field-mic" data-target="relPhone" data-type="phone" title="Speak Relative Phone" aria-label="Speak Relative Phone">&#127908;</button>
+              </div>
+            </div>
+
+            <div class="field-group" style="margin-bottom: 0;">
+              <label class="field-label" for="relType">Relation</label>
+              <div class="input-mic-wrap">
+                <select id="relType">
+                  <option value="Son">Son</option>
+                  <option value="Daughter">Daughter</option>
+                  <option value="Parent">Parent</option>
+                  <option value="Neighbour">Neighbour</option>
+                  <option value="Doctor">Doctor</option>
+                </select>
+                <button type="button" class="mic-icon-btn field-mic" data-target="relType" data-type="relation" title="Speak Relation" aria-label="Speak Relation">&#127908;</button>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: flex-end;">
+              <button type="submit" class="btn-blue-black btn-full" style="min-height: 44px; padding: 10px 14px; font-size: 0.86rem;">
+                Save Guardian
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Card B: Natural Multilingual Voice Reminder Bar -->
+        <div class="card-voice-hero">
+          <div class="card-section-head">
+            <h2 class="card-section-title">&#127908; Speak Anything to Disha (Auto Voice Reminder)</h2>
+            <span id="liveClockBadge" style="font-family: var(--font-mono); font-size: 0.78rem; font-weight: 800; color: var(--green-deep); background: var(--bg-white); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--green-border);">
+              Clock: --:--
+            </span>
+          </div>
+
+          <div class="voice-cmd-row">
+            <button id="naturalVoiceMicBtn" type="button" class="btn-speak-big">
+              &#127908; Speak Reminder
+            </button>
+
+            <form id="naturalVoiceForm" class="voice-text-form">
+              <input id="naturalVoiceInput" type="text" placeholder='Try: "Disha mere ko 5 baje tuition jaana hai reminder kar dena"...' />
+              <button type="submit" class="btn-blue-black" style="min-height: 44px; padding: 10px 16px; font-size: 0.85rem;">
+                Set
+              </button>
+            </form>
+          </div>
+
+          <span class="demo-chips-label">One-Click Judge Voice Demo Commands (Hindi / Hinglish &amp; English):</span>
+          <div class="demo-voice-chips">
+            <button type="button" class="voice-chip" data-cmd="Disha mere ko 5 baje tuition jaana hai reminder kar dena">
+              "Disha mere ko 5 baje tuition jaana hai reminder kar dena"
+            </button>
+            <button type="button" class="voice-chip" data-cmd="Disha raat 9 baje BP ki dawai yaad dilana">
+              "Disha raat 9 baje BP ki dawai yaad dilana"
+            </button>
+            <button type="button" class="voice-chip" data-cmd="Disha subah 6 baje yoga aur meditation reminder laga do">
+              "Disha subah 6 baje yoga aur meditation reminder laga do"
+            </button>
+            <button type="button" class="voice-chip" data-cmd="Disha set reminder for 8 PM dinner and sleep at 10 PM">
+              "Disha set reminder for 8 PM dinner and sleep at 10 PM"
+            </button>
+          </div>
+
+          <div id="naturalVoiceFeedback" class="voice-feedback-line" aria-live="polite">
+            <span>&#128172;</span>
+            <span>Speak in Hindi, Hinglish, or English &mdash; Disha extracts the time, saves the reminder, and replies in the same language.</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SECTION 2: WORKING CATEGORY SWITCHER -->
+      <div class="mode-switcher-card">
+        <div class="working-tabs" role="tablist" aria-label="2 Live Working Demo Modes">
+          <button id="tabSenior" type="button" role="tab" aria-selected="true" class="working-tab active" data-mode="senior">
+            <div class="working-tab-left">
+              <span class="working-tab-emoji" aria-hidden="true">&#128116;</span>
+              <div>
+                <span class="working-tab-title">Senior Citizen</span>
+                <span class="working-tab-desc">Medicines, Doctor Visits, Yoga &amp; Meditation, Meals, Sleep + Relative Alert</span>
+              </div>
+            </div>
+            <span class="working-pill">Full Working</span>
+          </button>
+
+          <button id="tabChild" type="button" role="tab" aria-selected="false" class="working-tab" data-mode="child">
+            <div class="working-tab-left">
+              <span class="working-tab-emoji" aria-hidden="true">&#127890;</span>
+              <div>
+                <span class="working-tab-title">Children / Student</span>
+                <span class="working-tab-desc">School, Academics &amp; Tuition, Sports, Gaming Limit, Meals &amp; Sleep + Parent Watch</span>
+              </div>
+            </div>
+            <span class="working-pill">Full Working</span>
+          </button>
+        </div>
+
+        <!-- Secondary Strip: Other Categories in Disha -->
+        <div class="other-cats-strip">
+          <span class="other-cats-label">Other Categories in Disha (Preview):</span>
+          <button type="button" class="other-cat-btn" data-other="college">&#127891; College Students</button>
+          <button type="button" class="other-cat-btn" data-other="professional">&#128188; Working Professionals</button>
+          <button type="button" class="other-cat-btn" data-other="pregnant">&#129328; Pregnant Women &amp; Medical</button>
+          <button type="button" class="other-cat-btn" data-other="business">&#128202; Business &amp; Custom</button>
+        </div>
+      </div>
+
+      <!-- SECTION 3: LIVE TWO-COLUMN WORKING ENGINE -->
+      <div class="workspace-grid">
+
+        <!-- LEFT COLUMN: Active Daily Schedule & Add Custom Reminder -->
+        <div class="card-white">
+          <div class="card-section-head">
+            <div>
+              <h2 id="scheduleHeading" class="card-section-title">&#128116; Senior Citizen Daily Health Schedule</h2>
+              <span id="scheduleSubtext" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">
+                Tap "Speak Reminder Now" on any row to hear Disha speak aloud &amp; start the live 10s check-in.
+              </span>
+            </div>
+            <button id="resetActiveScheduleBtn" type="button" class="btn-yellow-sm" title="Restore default demo reminders">
+              &#8635; Reset Defaults
+            </button>
+          </div>
+
+          <!-- Add Custom Reminder Form -->
+          <form id="addReminderForm" class="add-rem-form">
+            <div class="input-mic-wrap">
+              <input id="customTaskTitle" type="text" placeholder="Add custom reminder (Type or Mic)..." required />
+              <button type="button" class="mic-icon-btn field-mic" data-target="customTaskTitle" data-type="text" title="Speak Reminder Title" aria-label="Speak Reminder Title">&#127908;</button>
+            </div>
+
+            <select id="customTaskType" aria-label="Reminder Sub-Category"></select>
+
+            <input id="customTaskTime" type="time" value="17:00" required aria-label="Reminder Time" />
+
+            <button type="submit" class="btn-blue-black" style="min-height: 44px; padding: 10px 15px; font-size: 0.84rem; white-space: nowrap;">
+              + Add Reminder
+            </button>
+          </form>
+
+          <!-- Schedule Rows -->
+          <ul id="scheduleList" class="schedule-list"></ul>
+        </div>
+
+        <!-- RIGHT COLUMN: Live Voice Check-In Player, Relative Escalation & Compliance -->
+        <div class="monitor-stack">
+
+          <!-- Live Ringing Reminder & 10-Second Response Panel -->
+          <div id="ringingCard" class="ringing-card">
+            <div class="ring-status-row">
+              <span id="ringStatusPill" class="ring-pill">Ready for Voice Check-In</span>
+              <span id="ringCountdownNum" class="ring-countdown-num">10s</span>
+            </div>
+
+            <div id="ringTaskDisplay" class="ring-task-display">No Active Reminder Ringing</div>
+            <div id="ringSpokenQuote" class="ring-spoken-quote">
+              Click <strong>"&#128266; Speak Reminder Now"</strong> on any schedule item on the left (or wait for a real-time clock match) to watch Disha speak aloud and monitor the user's response.
+            </div>
+
+            <div class="countdown-track">
+              <div id="ringCountdownFill" class="countdown-fill"></div>
+            </div>
+
+            <div class="ring-action-grid">
+              <button id="replyByVoiceBtn" type="button" class="btn-green-sm" style="justify-content: center; min-height: 42px;">
+                &#127908; Reply by Voice ("Haan kar liya")
+              </button>
+              <button id="confirmDoneBtn" type="button" class="btn-blue-black" style="min-height: 42px; padding: 8px 12px; font-size: 0.82rem;">
+                &#9989; Done / Taken
+              </button>
+            </div>
+
+            <div style="margin-top: 9px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <button id="simulateMissedBtn" type="button" class="btn-danger-sm" style="width: 100%; justify-content: center;">
+                &#9888;&#65039; Simulate Missed Dose / No Response (Test Relative Alert)
+              </button>
+            </div>
+          </div>
+
+          <!-- Emergency Relative Escalation Card (Appears when 10s expires or Simulate Missed is clicked) -->
+          <div id="emergencyAlertCard" class="emergency-alert-card" role="alert">
+            <h4 id="emergencyAlertTitle">&#128680; Emergency Alert Dispatched to Guardian!</h4>
+            <p id="emergencyAlertSub" style="margin: 0; font-size: 0.82rem; font-weight: 700; color: var(--danger-dark);"></p>
+            <div id="emergencySmsBox" class="emergency-sms-box"></div>
+            <div class="emergency-btn-row">
+              <a id="callRelativeLink" href="tel:9811223344" class="btn-danger-sm">&#128222; Call Relative</a>
+              <a href="tel:108" class="btn-danger-sm" style="background: #0f172a;">&#128657; Call 108 Ambulance</a>
+              <button id="dismissAlertBtn" type="button" class="btn-secondary" style="min-height: 36px; padding: 6px 12px; font-size: 0.78rem;">
+                &#9989; Mark Resolved
+              </button>
+            </div>
+          </div>
+
+          <!-- Compliance Progress & Activity Log -->
+          <div class="compliance-card">
+            <div class="comp-head">
+              <span id="complianceTitle">Today's Completion Progress</span>
+              <span id="complianceStats">0 of 0 Completed</span>
+            </div>
+            <div class="comp-track">
+              <div id="complianceFill" class="comp-fill"></div>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <strong style="font-size: 0.84rem; color: var(--text-main);">Live Watcher Activity Log</strong>
+              <button id="clearLogBtn" type="button" style="background: transparent; color: var(--text-muted); font-size: 0.74rem; font-weight: 700;">Clear Log</button>
+            </div>
+
+            <ul id="activityLogList" class="log-list" aria-live="polite"></ul>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== OTHER CATEGORY PREVIEW MODAL ==================== -->
+  <div id="otherCatModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="otherModalTitle">
+    <div class="modal-card">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+        <div>
+          <span class="hero-eyebrow" style="margin-bottom: 5px;">Disha Expandable Category Preview</span>
+          <h3 id="otherModalTitle" style="margin: 0; font-size: 1.15rem; font-weight: 900; color: var(--green-deep);"></h3>
+        </div>
+        <button id="closeOtherModalBtn" type="button" class="btn-secondary" style="min-height: 34px; padding: 5px 11px;">&#10005;</button>
+      </div>
+      <p id="otherModalDesc" style="margin: 0 0 12px; font-size: 0.88rem; color: var(--text-body);"></p>
+      <div id="otherModalExamples" style="background: var(--green-soft); border: 1px solid var(--green-tint); border-radius: 12px; padding: 12px 14px; font-size: 0.84rem; margin-bottom: 14px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button id="otherModalListenBtn" type="button" class="btn-listen">&#128266; Listen Preview</button>
+        <button id="otherModalCloseBtn" type="button" class="btn-blue-black" style="min-height: 40px; padding: 8px 16px; font-size: 0.85rem;">Back to Live Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST MESSAGE BOX (NEVER USES alert/confirm) ==================== -->
+  <div id="toastBox" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ==================== COMPLETE VANILLA JAVASCRIPT ENGINE ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =======================================================================
+         1. CONSTANTS, DEFAULT SCHEDULES & CATEGORY METADATA
+         ======================================================================= */
+      const STORAGE_KEY = 'disha_voice_healthcare_v3';
+
+      const SENIOR_TYPES = [
+        { value: 'Medicine', label: 'Medicine', badgeClass: 'tag-medicine' },
+        { value: 'Doctor Visit', label: 'Doctor Visit', badgeClass: 'tag-doctor' },
+        { value: 'Yoga & Meditation', label: 'Yoga & Meditation', badgeClass: 'tag-yoga' },
+        { value: 'Meals', label: 'Breakfast / Lunch / Dinner', badgeClass: 'tag-meals' },
+        { value: 'Sleep Time', label: 'Proper Sleep Time', badgeClass: 'tag-sleep' },
+        { value: 'Custom', label: 'Custom Routine', badgeClass: 'tag-custom' }
+      ];
+
+      const CHILD_TYPES = [
+        { value: 'School', label: 'School', badgeClass: 'tag-school' },
+        { value: 'Academics & Tuition', label: 'Academics / Tuition', badgeClass: 'tag-academics' },
+        { value: 'Sports', label: 'Sports & Exercise', badgeClass: 'tag-sports' },
+        { value: 'Gaming', label: 'Gaming (Controlled)', badgeClass: 'tag-gaming' },
+        { value: 'Meals & Sleep', label: 'Meals & Proper Sleep', badgeClass: 'tag-sleep' },
+        { value: 'Custom', label: 'Custom Task', badgeClass: 'tag-custom' }
+      ];
+
+      const DEFAULT_SENIOR_REMINDERS = [
+        { id: 101, time: '06:30', title: 'Morning Yoga & Pranayama (20 mins)', type: 'Yoga & Meditation', status: 'pending' },
+        { id: 102, time: '08:00', title: 'Morning BP Medicine (Amlodipine)', type: 'Medicine', status: 'pending' },
+        { id: 103, time: '08:30', title: 'Healthy Breakfast', type: 'Meals', status: 'pending' },
+        { id: 104, time: '11:00', title: 'Dr. Sharma Clinic Follow-up', type: 'Doctor Visit', status: 'pending' },
+        { id: 105, time: '13:30', title: 'Lunch', type: 'Meals', status: 'pending' },
+        { id: 106, time: '20:00', title: 'Light Dinner', type: 'Meals', status: 'pending' },
+        { id: 107, time: '21:00', title: 'Night Sugar Medicine', type: 'Medicine', status: 'pending' },
+        { id: 108, time: '22:00', title: 'Proper Sleep Time (Rest & Switch Off TV)', type: 'Sleep Time', status: 'pending' }
+      ];
+
+      const DEFAULT_CHILD_REMINDERS = [
+        { id: 201, time: '07:30', title: 'School Ready & Check Bag', type: 'School', status: 'pending' },
+        { id: 202, time: '16:00', title: 'Outdoor Sports & Physical Exercise', type: 'Sports', status: 'pending' },
+        { id: 203, time: '17:00', title: 'Evening Tuition Class', type: 'Academics & Tuition', status: 'pending' },
+        { id: 204, time: '18:15', title: 'Gaming Break (30 Mins Limit Only)', type: 'Gaming', status: 'pending' },
+        { id: 205, time: '19:00', title: 'Homework & Maths Revision', type: 'Academics & Tuition', status: 'pending' },
+        { id: 206, time: '20:30', title: 'Family Dinner', type: 'Meals & Sleep', status: 'pending' },
+        { id: 207, time: '21:30', title: 'Proper Sleep Time', type: 'Meals & Sleep', status: 'pending' }
+      ];
+
+      const OTHER_CATEGORY_INFO = {
+        college: {
+          title: 'College Students (Age 18 – 25)',
+          desc: 'Designed for college and hostel students to manage lab manuals, project submission deadlines, exam revision blocks, and healthy meal/sleep routines purely by voice.',
+          bullets: [
+            'Voice Command: "Disha kal subah 10 baje Physics lab manual yaad dilana"',
+            'Project deadline countdowns & daily exam study timetables',
+            'Optional hostel roommate or parent emergency check-in'
+          ]
+        },
+        professional: {
+          title: 'Working Professionals (Men & Women · Age 25 – 55)',
+          desc: 'Helps busy office and field professionals protect their health with discreet voice reminders for hydration, eye/posture breaks, timely lunch, and work-life sleep boundaries.',
+          bullets: [
+            'Voice Command: "Disha set reminder for 3 PM client review and drink water"',
+            'Daily task planner without switching between multiple apps',
+            'Evening family check-in & stress/sleep routine tracking'
+          ]
+        },
+        pregnant: {
+          title: 'Pregnant Women & Medical Condition Care',
+          desc: 'Provides gentle spoken reminders for iron/folic supplements, balanced meals, prenatal walks, and gynaecologist visits—linked directly to husband, family, and local ASHA/doctor contacts.',
+          bullets: [
+            'Voice Command: "Disha roz subah 9 baje iron ki goli yaad dilana"',
+            'Early warning symptom voice logging (dizziness, swelling, BP)',
+            'Instant emergency alert to family & 102/108 ambulance shortcut'
+          ]
+        },
+        business: {
+          title: 'Business Owners & Custom Personal Routine',
+          desc: 'Combines voice-first daily credit/debit reminder logging (Khata) with personalised health, medicine, and family timing schedules.',
+          bullets: [
+            'Voice Command: "Disha shaam 6 baje supplier payment aur 8 baje walk yaad dilana"',
+            'Quick hands-free daily notes for shopkeepers & entrepreneurs',
+            'Customisable schedule tags with linked family emergency support'
+          ]
+        }
+      };
+
+      /* =======================================================================
+         2. APPLICATION STATE WITH LOCALSTORAGE PERSISTENCE
+         ======================================================================= */
+      function createDefaultState() {
+        return {
+          currentPage: 1,
+          language: 'hi-IN',
+          activeMode: 'senior', // 'senior' | 'child'
+          user: {
+            name: '',
+            ageCategory: '',
+            phone: '',
+            gender: '',
+            city: '',
+            chosenCategory: 'Senior Citizen (Full Working Demo)',
+            aboutMe: ''
+          },
+          guardian: {
+            name: 'Rohit Sharma',
+            phone: '9811223344',
+            relation: 'Son'
+          },
+          schedules: {
+            senior: DEFAULT_SENIOR_REMINDERS.map(r => ({ ...r })),
+            child: DEFAULT_CHILD_REMINDERS.map(r => ({ ...r }))
+          },
+          logs: {
+            senior: [
+              { time: '08:00 AM', level: 'safe', text: 'Disha voice schedule ready for Senior Citizen monitoring.' }
+            ],
+            child: [
+              { time: '07:30 AM', level: 'safe', text: 'Disha routine tracker ready for Children / Student schedule.' }
+            ]
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.schedules && parsed.schedules.senior && parsed.schedules.child) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('Disha: localStorage fallback used.', err);
+        }
+        return createDefaultState();
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Disha: unable to persist to localStorage.', err);
+        }
+      }
+
+      // Volatile live session state (not saved to localStorage)
+      const live = {
+        audioCtx: null,
+        activeRec: null,
+        ringingItem: null,
+        ringingTimer: null,
+        ringingSeconds: 10,
+        lastAutoFiredKey: ''
+      };
+
+      /* =======================================================================
+         3. DOM REFERENCES
+         ======================================================================= */
+      const el = {
+        stepBtns: document.querySelectorAll('.step-btn'),
+        pages: {
+          1: document.getElementById('page1'),
+          2: document.getElementById('page2'),
+          3: document.getElementById('page3')
+        },
+        globalLang: document.getElementById('globalLang'),
+        judgeDemoFillBtn: document.getElementById('judgeDemoFillBtn'),
+
+        // Page 1
+        page1Form: document.getElementById('page1Form'),
+        regName: document.getElementById('regName'),
+        regAge: document.getElementById('regAge'),
+        regPhone: document.getElementById('regPhone'),
+        regCity: document.getElementById('regCity'),
+        genderPills: document.querySelectorAll('.gender-pill'),
+        listenPage1BoxBtn: document.getElementById('listenPage1BoxBtn'),
+        listenAboutDishaBtn: document.getElementById('listenAboutDishaBtn'),
+
+        // Page 2
+        page2Form: document.getElementById('page2Form'),
+        suggestedCategoryText: document.getElementById('suggestedCategoryText'),
+        userCategory: document.getElementById('userCategory'),
+        aboutMeText: document.getElementById('aboutMeText'),
+        page2WelcomeNote: document.getElementById('page2WelcomeNote'),
+        backToPage1Btn: document.getElementById('backToPage1Btn'),
+        listenPage2BoxBtn: document.getElementById('listenPage2BoxBtn'),
+        listenBenefitsBtn: document.getElementById('listenBenefitsBtn'),
+
+        // Page 3 — Top Guardian & Natural Voice
+        guardianForm: document.getElementById('guardianForm'),
+        relName: document.getElementById('relName'),
+        relPhone: document.getElementById('relPhone'),
+        relType: document.getElementById('relType'),
+        guardianLinkedBadge: document.getElementById('guardianLinkedBadge'),
+        liveClockBadge: document.getElementById('liveClockBadge'),
+
+        naturalVoiceMicBtn: document.getElementById('naturalVoiceMicBtn'),
+        naturalVoiceForm: document.getElementById('naturalVoiceForm'),
+        naturalVoiceInput: document.getElementById('naturalVoiceInput'),
+        naturalVoiceFeedback: document.getElementById('naturalVoiceFeedback'),
+        voiceChips: document.querySelectorAll('.voice-chip'),
+
+        // Page 3 — Mode Switcher & Schedule
+        tabSenior: document.getElementById('tabSenior'),
+        tabChild: document.getElementById('tabChild'),
+        otherCatBtns: document.querySelectorAll('.other-cat-btn'),
+        scheduleHeading: document.getElementById('scheduleHeading'),
+        scheduleSubtext: document.getElementById('scheduleSubtext'),
+        resetActiveScheduleBtn: document.getElementById('resetActiveScheduleBtn'),
+        addReminderForm: document.getElementById('addReminderForm'),
+        customTaskTitle: document.getElementById('customTaskTitle'),
+        customTaskType: document.getElementById('customTaskType'),
+        customTaskTime: document.getElementById('customTaskTime'),
+        scheduleList: document.getElementById('scheduleList'),
+
+        // Page 3 — Right Live Check-in & Emergency Panel
+        ringingCard: document.getElementById('ringingCard'),
+        ringStatusPill: document.getElementById('ringStatusPill'),
+        ringCountdownNum: document.getElementById('ringCountdownNum'),
+        ringTaskDisplay: document.getElementById('ringTaskDisplay'),
+        ringSpokenQuote: document.getElementById('ringSpokenQuote'),
+        ringCountdownFill: document.getElementById('ringCountdownFill'),
+        replyByVoiceBtn: document.getElementById('replyByVoiceBtn'),
+        confirmDoneBtn: document.getElementById('confirmDoneBtn'),
+        simulateMissedBtn: document.getElementById('simulateMissedBtn'),
+
+        emergencyAlertCard: document.getElementById('emergencyAlertCard'),
+        emergencyAlertTitle: document.getElementById('emergencyAlertTitle'),
+        emergencyAlertSub: document.getElementById('emergencyAlertSub'),
+        emergencySmsBox: document.getElementById('emergencySmsBox'),
+        callRelativeLink: document.getElementById('callRelativeLink'),
+        dismissAlertBtn: document.getElementById('dismissAlertBtn'),
+
+        complianceTitle: document.getElementById('complianceTitle'),
+        complianceStats: document.getElementById('complianceStats'),
+        complianceFill: document.getElementById('complianceFill'),
+        activityLogList: document.getElementById('activityLogList'),
+        clearLogBtn: document.getElementById('clearLogBtn'),
+
+        // Modal & Toast
+        otherCatModal: document.getElementById('otherCatModal'),
+        otherModalTitle: document.getElementById('otherModalTitle'),
+        otherModalDesc: document.getElementById('otherModalDesc'),
+        otherModalExamples: document.getElementById('otherModalExamples'),
+        closeOtherModalBtn: document.getElementById('closeOtherModalBtn'),
+        otherModalCloseBtn: document.getElementById('otherModalCloseBtn'),
+        otherModalListenBtn: document.getElementById('otherModalListenBtn'),
+        toastBox: document.getElementById('toastBox')
+      };
+
+      /* =======================================================================
+         4. WEB AUDIO API CHIMES & TOAST SYSTEM
+         ======================================================================= */
+      function getAudioCtx() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!live.audioCtx) live.audioCtx = new Ctx();
+          if (live.audioCtx.state === 'suspended') live.audioCtx.resume();
+          return live.audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playChime(kind = 'mic') {
+        try {
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const tone = (f1, f2, start, dur, type = 'sine', vol = 0.14) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, now + start);
+            if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(f2, now + start + dur);
+            gain.gain.setValueAtTime(0.001, now + start);
+            gain.gain.linearRampToValueAtTime(vol, now + start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + start);
+            osc.stop(now + start + dur + 0.02);
+          };
+
+          if (kind === 'mic') {
+            tone(560, 880, 0, 0.14);
+          } else if (kind === 'reminder') {
+            tone(523.25, 523.25, 0, 0.14, 'triangle', 0.14);
+            tone(659.25, 659.25, 0.16, 0.16, 'triangle', 0.14);
+            tone(783.99, 783.99, 0.34, 0.22, 'triangle', 0.14);
+          } else if (kind === 'success') {
+            tone(587.33, 880, 0, 0.18, 'triangle', 0.14);
+          } else if (kind === 'alert') {
+            tone(920, 920, 0, 0.18, 'sawtooth', 0.15);
+            tone(640, 640, 0.22, 0.18, 'sawtooth', 0.15);
+            tone(960, 960, 0.44, 0.24, 'sawtooth', 0.16);
+          }
+        } catch (_) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg, variant = 'green') {
+        el.toastBox.textContent = msg;
+        el.toastBox.className = `toast show toast-${variant}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastBox.classList.remove('show');
+        }, 4200);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function formatTime12h(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return hhmm || '--:--';
+        const [hStr, mStr] = hhmm.split(':');
+        let h = parseInt(hStr, 10);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${String(h).padStart(2, '0')}:${mStr} ${ampm}`;
+      }
+
+      function formatHindiSpokenTime(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return hhmm;
+        const [hStr, mStr] = hhmm.split(':');
+        const h24 = parseInt(hStr, 10);
+        const mins = parseInt(mStr, 10);
+        const h12 = h24 % 12 || 12;
+        let period = 'subah';
+        if (h24 >= 12 && h24 < 16) period = 'dopahar';
+        else if (h24 >= 16 && h24 < 20) period = 'shaam';
+        else if (h24 >= 20 || h24 < 4) period = 'raat';
+        return mins > 0 ? `${period} ${h12} bajkar ${mins} minute` : `${period} ${h12} baje`;
+      }
+
+      function nowShortTime() {
+        return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      /* =======================================================================
+         5. SPEECH SYNTHESIS & SPEECH RECOGNITION HELPERS
+         ======================================================================= */
+      function speak(text, langOverride = null, onEnd = null) {
+        try {
+          if (!('speechSynthesis' in window)) {
+            if (onEnd) onEnd();
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = langOverride || state.language || 'hi-IN';
+          utter.rate = state.activeMode === 'senior' ? 0.92 : 0.98;
+          utter.onend = () => { if (onEnd) onEnd(); };
+          utter.onerror = () => { if (onEnd) onEnd(); };
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          if (onEnd) onEnd();
+        }
+      }
+
+      function startFieldSpeechCapture(btnEl, onTranscript, langOverride = null) {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        playChime('mic');
+
+        if (!SpeechRec) {
+          showToast('Browser microphone speech input unavailable — please type directly or use Judge Demo chips.', 'red');
+          return;
+        }
+
+        if (live.activeRec) {
+          try { live.activeRec.abort(); } catch (_) {}
+          live.activeRec = null;
+        }
+        document.querySelectorAll('.listening').forEach(b => b.classList.remove('listening'));
+
+        try {
+          window.speechSynthesis?.cancel();
+          const rec = new SpeechRec();
+          rec.lang = langOverride || state.language || 'hi-IN';
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+
+          if (btnEl) btnEl.classList.add('listening');
+          showToast('Listening... Speak clearly now.', 'green');
+
+          rec.onresult = (event) => {
+            const transcript = event.results[0][0].transcript.trim();
+            if (btnEl) btnEl.classList.remove('listening');
+            live.activeRec = null;
+            onTranscript(transcript);
+          };
+
+          rec.onerror = () => {
+            if (btnEl) btnEl.classList.remove('listening');
+            live.activeRec = null;
+            showToast('Could not capture voice (mic permission or noise). You can type directly or retry.', 'red');
+          };
+
+          rec.onend = () => {
+            if (btnEl) btnEl.classList.remove('listening');
+            live.activeRec = null;
+          };
+
+          live.activeRec = rec;
+          rec.start();
+        } catch (_) {
+          if (btnEl) btnEl.classList.remove('listening');
+          showToast('Microphone could not start. Please type directly.', 'red');
+        }
+      }
+
+      /* =======================================================================
+         6. SPOKEN DIGIT, AGE & GENDER PARSERS (PAGE 1 & 2 MIC BUTTONS)
+         ======================================================================= */
+      const SPOKEN_DIGITS = {
+        zero: '0', shunya: '0', shunno: '0', oh: '0',
+        one: '1', ek: '1', two: '2', do: '2', dui: '2',
+        three: '3', teen: '3', tin: '3', four: '4', char: '4', chaar: '4',
+        five: '5', paanch: '5', panch: '5', six: '6', chhah: '6', chhe: '6',
+        seven: '7', saat: '7', eight: '8', aath: '8', nine: '9', nau: '9',
+        ten: '10', das: '10'
+      };
+
+      function parseSpokenPhone(raw) {
+        const tokens = raw.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+        let digits = '';
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if ((t === 'double' || t === 'dabal') && tokens[i + 1]) {
+            const nxt = SPOKEN_DIGITS[tokens[i + 1]] || tokens[i + 1].replace(/\D/g, '');
+            digits += nxt + nxt;
+            i++;
+          } else if (SPOKEN_DIGITS[t]) {
+            digits += SPOKEN_DIGITS[t];
+          } else {
+            digits += t.replace(/\D/g, '');
+          }
+        }
+        return digits.slice(0, 10);
+      }
+
+      function mapSpokenAgeToRange(raw) {
+        const numMatch = raw.match(/\d+/);
+        let ageNum = numMatch ? parseInt(numMatch[0], 10) : null;
+        if (ageNum === null) {
+          const lower = raw.toLowerCase();
+          if (/child|bacha|bachcha|kid/.test(lower)) ageNum = 9;
+          else if (/teen|school/.test(lower)) ageNum = 15;
+          else if (/college|youth/.test(lower)) ageNum = 21;
+          else if (/senior|budha|elder|old/.test(lower)) ageNum = 64;
+        }
+        if (ageNum === null || isNaN(ageNum)) return null;
+        if (ageNum < 12) return '5 to 12 (Child)';
+        if (ageNum < 18) return '12 to 18 (Teen / School)';
+        if (ageNum < 25) return '18 to 25 (College / Youth)';
+        if (ageNum < 35) return '25 to 35 (Young Adult)';
+        if (ageNum < 45) return '35 to 45 (Adult)';
+        if (ageNum < 55) return '45 to 55 (Mid-Age)';
+        if (ageNum <= 70) return '55 to 70 (Senior Citizen)';
+        return '70 and above (Elder Care)';
+      }
+
+      function suggestCategoryFromAge(ageVal) {
+        if (!ageVal) return 'Senior Citizen (Full Working Demo)';
+        if (ageVal.startsWith('55') || ageVal.startsWith('70')) return 'Senior Citizen (Full Working Demo)';
+        if (ageVal.startsWith('5 to 12') || ageVal.startsWith('12 to 18')) return 'Children / School Student (Full Working Demo)';
+        if (ageVal.startsWith('18 to 25')) return 'College Student';
+        return 'Working Professional';
+      }
+
+      /* =======================================================================
+         7. SMART MULTILINGUAL NATURAL VOICE REMINDER PARSER (PAGE 3)
+            Handles Hindi/Hinglish & English, single or multi-task commands!
+         ======================================================================= */
+      function detectSpokenLanguage(text) {
+        const lower = text.toLowerCase();
+        // Check Devanagari, Bengali, Tamil Unicode scripts first
+        if (/[\u0900-\u097F]/.test(text)) return 'hi';
+        if (/[\u0980-\u09FF]/.test(text)) return 'bn';
+        if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
+        // Check Hinglish keywords
+        const hinglishMarkers = /\b(baje|mere|mujhe|mera|ko|jaana|jana|hai|kar|dena|yaad|dilana|laga|do|subah|shaam|raat|dopahar|dawai|goli|khana|sone|uthna|kal|roz|par|aaj|aur)\b/i;
+        if (hinglishMarkers.test(lower)) return 'hi';
+        return 'en';
+      }
+
+      function inferSubCategory(taskText, activeMode) {
+        const t = taskText.toLowerCase();
+        if (activeMode === 'senior') {
+          if (/dawai|medicine|tablet|goli|bp|sugar|pill|insulin|capsule/.test(t)) return 'Medicine';
+          if (/doctor|clinic|hospital|checkup|check-up|visit|dr\./.test(t)) return 'Doctor Visit';
+          if (/yoga|meditation|pranayam|walk|exercise/.test(t)) return 'Yoga & Meditation';
+          if (/breakfast|lunch|dinner|khana|meal|eat|nashta|food/.test(t)) return 'Meals';
+          if (/sleep|sona|sone|bed|rest|night/.test(t)) return 'Sleep Time';
+          return 'Custom';
+        } else {
+          if (/school|bag|uniform|bus|class/.test(t) && !/tuition/.test(t)) return 'School';
+          if (/tuition|tution|homework|study|math|maths|exam|revision|project|academic|padhai/.test(t)) return 'Academics & Tuition';
+          if (/sport|cricket|football|play|exercise|run|cycle|khel/.test(t)) return 'Sports';
+          if (/game|gaming|video|ps5|mobile game/.test(t)) return 'Gaming';
+          if (/dinner|lunch|breakfast|khana|sleep|bed|sona/.test(t)) return 'Meals & Sleep';
+          return 'Custom';
+        }
+      }
+
+      function extractSingleTimeAndTask(segment) {
+        const raw = segment.trim();
+        let hh = null;
+        let mm = 0;
+        let matchedTimeToken = '';
+
+        // Pattern A: "subah/shaam/raat/dopahar 6(:30)? baje" OR "5(:30)? baje"
+        const bajeMatch = raw.match(/(subah|morning|dopahar|afternoon|shaam|evening|raat|night)?\s*(\d{1,2})(?::(\d{2}))?\s*baje/i);
+        // Pattern B: "8 PM", "7:30 AM", "10 pm"
+        const ampmMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+
+        if (bajeMatch) {
+          matchedTimeToken = bajeMatch[0];
+          const period = (bajeMatch[1] || '').toLowerCase();
+          let h = parseInt(bajeMatch[2], 10);
+          mm = bajeMatch[3] ? parseInt(bajeMatch[3], 10) : 0;
+
+          if (/raat|night|shaam|evening/.test(period)) {
+            if (h < 12) h += 12;
+          } else if (/dopahar|afternoon/.test(period)) {
+            if (h >= 1 && h <= 6) h += 12;
+          } else if (/subah|morning/.test(period)) {
+            if (h === 12) h = 0;
+          } else {
+            // Smart Indian daily-life default when "5 baje" has no period word:
+            // tuition/tea/walk/dinner at 4-9 -> PM; 1-3 -> PM; 10-11 -> AM
+            if (h >= 1 && h <= 9) h += 12;
+          }
+          hh = h % 24;
+        } else if (ampmMatch) {
+          matchedTimeToken = ampmMatch[0];
+          let h = parseInt(ampmMatch[1], 10);
+          mm = ampmMatch[2] ? parseInt(ampmMatch[2], 10) : 0;
+          const meridiem = ampmMatch[3].toLowerCase();
+          if (meridiem === 'pm' && h < 12) h += 12;
+          if (meridiem === 'am' && h === 12) h = 0;
+          hh = h % 24;
+        }
+
+        // Clean task text by removing command boilerplate and time phrase
+        let task = raw;
+        if (matchedTimeToken) {
+          task = task.replace(matchedTimeToken, ' ');
+        }
+        task = task
+          .replace(/\b(hey\s+)?disha\b/gi, '')
+          .replace(/\b(please|set\s+a?\s*reminder|set\s+reminder|remind\s+me|reminder\s+kar\s+dena|reminder\s+laga\s+do|reminder\s+set\s+karo|reminder|yaad\s+dilana|yaad\s+dila\s+dena|kar\s+dena|laga\s+do)\b/gi, '')
+          .replace(/\b(mere\s+ko|mujhe|mera|ko|for|at|to|ka|ki|ke)\b/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .replace(/^[,.\-:\s]+|[,.\-:\s]+$/g, '')
+          .trim();
+
+        if (!task) task = 'Health / Routine Reminder';
+        // Capitalize first letter cleanly
+        task = task.charAt(0).toUpperCase() + task.slice(1);
+
+        if (hh === null) {
+          const now = new Date();
+          now.setMinutes(now.getMinutes() + 15);
+          hh = now.getHours();
+          mm = now.getMinutes();
+        }
+
+        const time24 = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        return { time: time24, title: task };
+      }
+
+      function processNaturalVoiceReminder(rawCommand) {
+        const clean = rawCommand.trim();
+        if (!clean) return;
+
+        const detectedLang = detectSpokenLanguage(clean);
+
+        // Check if user requested TWO reminders in one sentence (e.g., "8 PM dinner and sleep at 10 PM")
+        const timeOccurrences = clean.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|baje))/gi) || [];
+        let segments = [clean];
+        if (timeOccurrences.length >= 2 && /\band\b|\baur\b/i.test(clean)) {
+          segments = clean.split(/\band\b|\baur\b/i).map(s => s.trim()).filter(Boolean);
+        }
+
+        const addedItems = [];
+        segments.forEach((seg) => {
+          const parsed = extractSingleTimeAndTask(seg);
+          // Smart mode targeting: if user specifically says "tuition" and we're in senior mode, still add to active mode so judge immediately sees it appear right below!
+          const subType = inferSubCategory(parsed.title, state.activeMode);
+          const item = {
+            id: Date.now() + Math.floor(Math.random() * 999),
+            time: parsed.time,
+            title: parsed.title,
+            type: subType,
+            status: 'pending'
+          };
+          state.schedules[state.activeMode].push(item);
+          addedItems.push(item);
+        });
+
+        // Sort active schedule chronologically
+        state.schedules[state.activeMode].sort((a, b) => a.time.localeCompare(b.time));
+
+        // Build warm confirmation in the EXACT language spoken
+        let replyText = '';
+        let replyLocale = 'en-IN';
+
+        if (detectedLang === 'hi') {
+          replyLocale = 'hi-IN';
+          const summaryParts = addedItems.map(i => `${formatHindiSpokenTime(i.time)} ${i.title}`).join(' aur ');
+          replyText = `Theek hai! Maine ${summaryParts} ka reminder set kar diya hai. Samay hone par main aapko awaaz dekar yaad dilaungi.`;
+        } else {
+          replyLocale = 'en-IN';
+          const summaryParts = addedItems.map(i => `${formatTime12h(i.time)} for ${i.title}`).join(' and ');
+          replyText = `Done! I have set your reminder at ${summaryParts}. I will speak aloud and remind you right on time.`;
+        }
+
+        addedItems.forEach((item) => {
+          addLog(state.activeMode, 'info', `Voice reminder set: ${formatTime12h(item.time)} — ${item.title} (${item.type}).`);
+        });
+
+        saveState();
+        renderWorkspace();
+        playChime('success');
+
+        el.naturalVoiceFeedback.innerHTML = `<span>&#9989;</span><span>${escapeHtml(replyText)}</span>`;
+        showToast(`Added ${addedItems.length} voice reminder${addedItems.length > 1 ? 's' : ''} to ${state.activeMode === 'senior' ? 'Senior Citizen' : 'Children / Student'} schedule.`, 'green');
+        speak(replyText, replyLocale);
+      }
+
+      /* =======================================================================
+         8. LIVE VOICE REMINDER ANNOUNCEMENT & 10-SECOND ESCALATION LOOP
+         ======================================================================= */
+      function stopActiveRinging() {
+        clearInterval(live.ringingTimer);
+        live.ringingTimer = null;
+        live.ringingItem = null;
+        el.ringingCard.classList.remove('active-ring', 'alert-mode');
+        el.ringStatusPill.className = 'ring-pill';
+        el.ringStatusPill.textContent = 'Ready for Voice Check-In';
+        el.ringCountdownNum.textContent = '10s';
+        el.ringCountdownFill.style.width = '0%';
+        el.ringCountdownFill.classList.remove('urgent');
+        renderScheduleList();
+      }
+
+      function triggerVoiceReminder(itemId, isAutoClock = false) {
+        const list = state.schedules[state.activeMode];
+        const item = list.find(r => r.id === itemId);
+        if (!item) return;
+
+        clearInterval(live.ringingTimer);
+        live.ringingItem = item;
+        live.ringingSeconds = 10;
+
+        el.emergencyAlertCard.classList.remove('visible');
+        el.ringingCard.classList.remove('alert-mode');
+        el.ringingCard.classList.add('active-ring');
+        el.ringStatusPill.className = 'ring-pill live';
+        el.ringStatusPill.textContent = isAutoClock ? 'Real-Time Clock Match — Speaking!' : 'Speaking Reminder Now';
+        el.ringCountdownNum.textContent = '10s';
+        el.ringCountdownFill.style.width = '100%';
+        el.ringCountdownFill.classList.remove('urgent');
+
+        const userName = state.user.name.trim() || (state.activeMode === 'senior' ? 'Ramesh' : 'Aarav');
+        const spokenTimeHi = formatHindiSpokenTime(item.time);
+        const spokenTimeEn = formatTime12h(item.time);
+        const lang = state.language;
+
+        let announcement = '';
+        if (state.activeMode === 'senior') {
+          if (lang === 'en-IN') {
+            announcement = `Hello ${userName} ji, it is ${spokenTimeEn}. It is time for your ${item.title}. Please complete it on time and say "Done" once finished.`;
+          } else if (lang === 'bn-IN') {
+            announcement = `Namaskar ${userName} babu, ekhon ${spokenTimeEn} beje geche. Apnar ${item.title} korar somoy hoyeche. Hoye gele "Haan korechi" bolun.`;
+          } else if (lang === 'ta-IN') {
+            announcement = `Vanakkam ${userName} avargale, ippozhudhu ${spokenTimeEn}. Ungal ${item.title} seiyum neram aagivittadhu. Mudindhadhum "Done" sollungal.`;
+          } else {
+            announcement = `Namaste ${userName} ji, abhi ${spokenTimeHi} gaye hain. Aapka ${item.title} karne ka samay ho gaya hai. Kripya apna ${item.title} samay par karein aur ho jaane par "Haan kar liya" bolein.`;
+          }
+        } else {
+          if (lang === 'en-IN') {
+            announcement = `Hello ${userName}, it is ${spokenTimeEn}! Time for ${item.title}. Complete it on time and say "Done"!`;
+          } else if (lang === 'bn-IN') {
+            announcement = `Hello ${userName}, ekhon ${spokenTimeEn}! Tomar ${item.title}-er somoy hoyeche. Shesh hole "Done" bolo!`;
+          } else if (lang === 'ta-IN') {
+            announcement = `Hello ${userName}, ippozhudhu ${spokenTimeEn}! Ungal ${item.title} neram aagivittadhu!`;
+          } else {
+            announcement = `Hello ${userName}, abhi ${spokenTimeHi} gaye hain, aapka ${item.title} ka samay ho gaya hai! Samay par poora karein aur ho jaane par "Haan kar liya" bolein.`;
+          }
+        }
+
+        el.ringTaskDisplay.textContent = `${formatTime12h(item.time)} — ${item.title}`;
+        el.ringSpokenQuote.textContent = `"${announcement}"`;
+
+        renderScheduleList();
+        playChime('reminder');
+        speak(announcement, lang);
+
+        // Start 10-second live response check-in countdown
+        live.ringingTimer = setInterval(() => {
+          live.ringingSeconds -= 1;
+          el.ringCountdownNum.textContent = `${Math.max(0, live.ringingSeconds)}s`;
+          el.ringCountdownFill.style.width = `${Math.max(0, live.ringingSeconds * 10)}%`;
+
+          if (live.ringingSeconds <= 3 && live.ringingSeconds > 0) {
+            el.ringCountdownFill.classList.add('urgent');
+          }
+
+          if (live.ringingSeconds <= 0) {
+            clearInterval(live.ringingTimer);
+            live.ringingTimer = null;
+            escalateMissedReminder(item);
+          }
+        }, 1000);
+      }
+
+      function confirmCurrentOrItemDone(itemId = null, source = 'Tap') {
+        const list = state.schedules[state.activeMode];
+        const target = itemId ? list.find(r => r.id === itemId) : (live.ringingItem || list.find(r => r.status === 'pending'));
+        if (!target) {
+          showToast('All reminders are already completed!', 'green');
+          return;
+        }
+
+        target.status = 'done';
+        clearInterval(live.ringingTimer);
+        live.ringingTimer = null;
+        live.ringingItem = null;
+
+        el.ringingCard.classList.remove('active-ring', 'alert-mode');
+        el.emergencyAlertCard.classList.remove('visible');
+        el.ringStatusPill.className = 'ring-pill';
+        el.ringStatusPill.textContent = 'Confirmed Safe';
+        el.ringCountdownNum.textContent = 'DONE';
+        el.ringCountdownFill.style.width = '100%';
+        el.ringCountdownFill.classList.remove('urgent');
+        el.ringTaskDisplay.textContent = `Completed: ${target.title}`;
+
+        const guardianText = `${state.guardian.name} (${state.guardian.relation})`;
+        const confirmSpeech = state.language === 'en-IN'
+          ? `Well done! ${target.title} marked completed and updated for ${guardianText}.`
+          : `Shabash! ${target.title} complete ho gaya hai. ${guardianText} ko safe update bhej diya gaya hai.`;
+
+        el.ringSpokenQuote.textContent = `"${confirmSpeech}"`;
+        addLog(state.activeMode, 'safe', `Confirmed Safe (${source}): "${target.title}" completed on time. Synced to ${guardianText}.`);
+
+        saveState();
+        renderWorkspace();
+        playChime('success');
+        showToast(`Confirmed Safe: ${target.title}`, 'green');
+        speak(confirmSpeech);
+      }
+
+      function escalateMissedReminder(targetItem = null) {
+        const list = state.schedules[state.activeMode];
+        const item = targetItem || live.ringingItem || list.find(r => r.status === 'pending') || list[0];
+        if (!item) return;
+
+        clearInterval(live.ringingTimer);
+        live.ringingTimer = null;
+        item.status = 'missed';
+
+        const userName = state.user.name.trim() || (state.activeMode === 'senior' ? 'Senior User' : 'Student');
+        const gName = state.guardian.name.trim() || 'Family Guardian';
+        const gPhone = state.guardian.phone.trim() || '9811223344';
+        const gRel = state.guardian.relation || 'Relative';
+        const stamp = nowShortTime();
+
+        el.ringingCard.classList.remove('active-ring');
+        el.ringingCard.classList.add('alert-mode');
+        el.ringStatusPill.className = 'ring-pill danger';
+        el.ringStatusPill.textContent = 'MISSED — ALERT SENT';
+        el.ringCountdownNum.textContent = '0s';
+        el.ringCountdownFill.style.width = '100%';
+        el.ringCountdownFill.classList.add('urgent');
+        el.ringTaskDisplay.textContent = `Missed: ${formatTime12h(item.time)} — ${item.title}`;
+
+        const alertSpeech = state.activeMode === 'senior'
+          ? `Savdhaan! ${item.title} ka jawaab nahi mila. Aapke ${gRel} ${gName} ko turant emergency alert bhej diya gaya hai.`
+          : `Attention! ${item.title} was missed. Parent guardian ${gName} has been notified immediately.`;
+
+        el.ringSpokenQuote.textContent = `"${alertSpeech}"`;
+
+        // Populate Emergency Relative Alert Card
+        el.emergencyAlertTitle.innerHTML = state.activeMode === 'senior'
+          ? '&#128680; Emergency Relative Alert Dispatched!'
+          : '&#128680; Parent / Guardian Notification Sent!';
+        el.emergencyAlertSub.textContent = `Auto-sent at ${stamp} to ${gName} (${gRel}) — +91 ${gPhone}`;
+        el.emergencySmsBox.textContent = `DISHA ALERT [${stamp}]: ${userName} (${state.user.city || 'India'}) missed scheduled ${item.type}: "${item.title}" (${formatTime12h(item.time)}) with no voice reply in 10s. Please call +91 ${state.user.phone || 'user'} immediately to check in.`;
+        el.callRelativeLink.href = `tel:${gPhone}`;
+        el.callRelativeLink.innerHTML = `&#128222; Call ${escapeHtml(gName)} (${escapeHtml(gPhone)})`;
+        el.emergencyAlertCard.classList.add('visible');
+
+        addLog(state.activeMode, 'alert', `MISSED REMINDER ESCALATION: "${item.title}" unanswered -> Auto-alert sent to ${gName} (${gPhone}).`);
+
+        saveState();
+        renderWorkspace();
+        playChime('alert');
+        showToast(`Missed Reminder! Emergency alert sent to ${gName} (${gPhone}).`, 'red');
+        speak(alertSpeech);
+      }
+
+      function addLog(mode, level, text) {
+        if (!state.logs[mode]) state.logs[mode] = [];
+        state.logs[mode].unshift({ time: nowShortTime(), level, text });
+        if (state.logs[mode].length > 25) state.logs[mode].pop();
+      }
+
+      /* =======================================================================
+         9. PAGE NAVIGATION & RENDERING
+         ======================================================================= */
+      function goToPage(pageNum) {
+        state.currentPage = pageNum;
+        saveState();
+
+        Object.keys(el.pages).forEach((k) => {
+          el.pages[k].classList.toggle('active', Number(k) === pageNum);
+        });
+
+        el.stepBtns.forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.goto) === pageNum);
+        });
+
+        if (pageNum === 2) syncPage2Suggested();
+        if (pageNum === 3) renderWorkspace();
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function syncPage1Inputs() {
+        el.regName.value = state.user.name || '';
+        el.regAge.value = state.user.ageCategory || '';
+        el.regPhone.value = state.user.phone || '';
+        el.regCity.value = state.user.city || '';
+        el.genderPills.forEach(p => p.classList.toggle('selected', p.dataset.gender === state.user.gender));
+      }
+
+      function syncPage2Suggested() {
+        const suggested = suggestCategoryFromAge(state.user.ageCategory);
+        el.suggestedCategoryText.textContent = suggested;
+        if (!state.user.chosenCategory) {
+          state.user.chosenCategory = suggested;
+        }
+        el.userCategory.value = state.user.chosenCategory;
+        el.aboutMeText.value = state.user.aboutMe || '';
+        el.page2WelcomeNote.textContent = state.user.name
+          ? `Welcome ${state.user.name} (${state.user.ageCategory || 'Family Member'}) — personalised for ${state.user.city || 'your home'}.`
+          : 'Tailored automatically to your age, language, and daily health routine.';
+      }
+
+      function syncGuardianInputs() {
+        el.relName.value = state.guardian.name || '';
+        el.relPhone.value = state.guardian.phone || '';
+        el.relType.value = state.guardian.relation || 'Son';
+        el.guardianLinkedBadge.textContent = `✓ Guardian Watcher Linked: ${state.guardian.name || 'Not Set'} (${state.guardian.phone || '--'})`;
+      }
+
+      function getBadgeClass(typeVal) {
+        const all = [...SENIOR_TYPES, ...CHILD_TYPES];
+        const found = all.find(t => t.value === typeVal);
+        return found ? found.badgeClass : 'tag-custom';
+      }
+
+      function renderScheduleList() {
+        const list = state.schedules[state.activeMode] || [];
+        if (!list.length) {
+          el.scheduleList.innerHTML = `<li style="text-align:center; padding:18px; color:var(--text-muted); font-weight:700;">No reminders yet. Speak into the Disha Voice Bar above or add one here!</li>`;
+          return;
+        }
+
+        el.scheduleList.innerHTML = list.map((item) => {
+          const isRinging = live.ringingItem && live.ringingItem.id === item.id;
+          const rowClass = `rem-row ${isRinging ? 'ringing' : ''} ${item.status === 'done' ? 'done' : ''} ${item.status === 'missed' ? 'missed' : ''}`;
+          const statusBadge = item.status === 'done'
+            ? '<span class="status-tag-done">✓ Done</span>'
+            : (item.status === 'missed' ? '<span class="status-tag-missed">Missed</span>' : '');
+
+          return `
+            <li class="${rowClass}">
+              <div class="rem-left">
+                <input type="checkbox" class="rem-check" data-id="${item.id}" ${item.status === 'done' ? 'checked' : ''} aria-label="Mark ${escapeHtml(item.title)} done" />
+                <div class="rem-details">
+                  <div class="rem-meta">
+                    <span class="rem-time">${formatTime12h(item.time)}</span>
+                    <span class="type-badge ${getBadgeClass(item.type)}">${escapeHtml(item.type)}</span>
+                    ${statusBadge}
+                  </div>
+                  <div class="rem-title">${escapeHtml(item.title)}</div>
+                </div>
+              </div>
+              <div class="rem-actions">
+                <button type="button" class="btn-yellow-sm speak-now-btn" data-id="${item.id}">
+                  &#128266; Speak Reminder Now
+                </button>
+                <button type="button" class="btn-del del-rem-btn" data-id="${item.id}" title="Delete Reminder" aria-label="Delete reminder">&#10005;</button>
+              </div>
+            </li>
+          `;
+        }).join('');
+
+        // Wire row events
+        el.scheduleList.querySelectorAll('.rem-check').forEach((chk) => {
+          chk.onchange = () => {
+            const id = Number(chk.dataset.id);
+            const target = list.find(r => r.id === id);
+            if (!target) return;
+            if (chk.checked) {
+              confirmCurrentOrItemDone(id, 'Checkbox');
+            } else {
+              target.status = 'pending';
+              saveState();
+              renderWorkspace();
+            }
+          };
+        });
+
+        el.scheduleList.querySelectorAll('.speak-now-btn').forEach((btn) => {
+          btn.onclick = () => triggerVoiceReminder(Number(btn.dataset.id), false);
+        });
+
+        el.scheduleList.querySelectorAll('.del-rem-btn').forEach((btn) => {
+          btn.onclick = () => {
+            const id = Number(btn.dataset.id);
+            if (live.ringingItem && live.ringingItem.id === id) stopActiveRinging();
+            state.schedules[state.activeMode] = list.filter(r => r.id !== id);
+            saveState();
+            renderWorkspace();
+            showToast('Reminder deleted.', 'green');
+          };
+        });
+      }
+
+      function renderComplianceAndLogs() {
+        const list = state.schedules[state.activeMode] || [];
+        const total = list.length;
+        const doneCount = list.filter(r => r.status === 'done').length;
+        const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+        el.complianceTitle.textContent = state.activeMode === 'senior'
+          ? 'Senior Daily Health Compliance'
+          : 'Parent Watch: Daily Routine Progress';
+        el.complianceStats.textContent = `${doneCount} of ${total} Completed Today (${pct}%)`;
+        el.complianceFill.style.width = `${pct}%`;
+
+        const logs = state.logs[state.activeMode] || [];
+        el.activityLogList.innerHTML = logs.length
+          ? logs.map(l => `
+              <li class="log-item ${l.level === 'alert' ? 'log-alert' : (l.level === 'info' ? 'log-info' : '')}">
+                <span class="log-time">[${escapeHtml(l.time)}]</span>
+                <span>${escapeHtml(l.text)}</span>
+              </li>
+            `).join('')
+          : `<li class="log-item">No activity recorded yet.</li>`;
+      }
+
+      function renderWorkspace() {
+        syncGuardianInputs();
+        const isSenior = state.activeMode === 'senior';
+
+        el.tabSenior.classList.toggle('active', isSenior);
+        el.tabSenior.setAttribute('aria-selected', String(isSenior));
+        el.tabChild.classList.toggle('active', !isSenior);
+        el.tabChild.setAttribute('aria-selected', String(!isSenior));
+
+        el.scheduleHeading.innerHTML = isSenior
+          ? '&#128116; Senior Citizen Daily Health Schedule'
+          : '&#127890; Children / Student Daily Routine Schedule';
+        el.scheduleSubtext.textContent = isSenior
+          ? 'Covers Medicine, Doctor Visits, Yoga & Meditation, Meals & Proper Sleep — with automatic Relative Alert.'
+          : 'Covers School, Academics & Tuition, Sports, Gaming Limit, Meals & Sleep — with Parent Progress Watch.';
+
+        // Populate sub-category dropdown for current active mode
+        const types = isSenior ? SENIOR_TYPES : CHILD_TYPES;
+        el.customTaskType.innerHTML = types.map(t => `<option value="${t.value}">${t.label}</option>`).join('');
+
+        renderScheduleList();
+        renderComplianceAndLogs();
+      }
+
+      /* =======================================================================
+         10. REAL-TIME CLOCK CHECKER (AUTO-TRIGGERS MATCHING HH:MM REMINDERS)
+         ======================================================================= */
+      function updateLiveClockAndCheckSchedule() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const currentHHMM = `${hh}:${mm}`;
+        el.liveClockBadge.textContent = `Live Clock: ${formatTime12h(currentHHMM)}`;
+
+        // Only auto-trigger when on Page 3 and no reminder is currently ringing
+        if (state.currentPage === 3 && !live.ringingItem) {
+          const list = state.schedules[state.activeMode] || [];
+          const match = list.find(r => r.time === currentHHMM && r.status === 'pending');
+          const fireKey = `${state.activeMode}_${match ? match.id : ''}_${currentHHMM}`;
+          if (match && live.lastAutoFiredKey !== fireKey) {
+            live.lastAutoFiredKey = fireKey;
+            triggerVoiceReminder(match.id, true);
+          }
+        }
+      }
+
+      /* =======================================================================
+         11. EVENT BINDINGS
+         ======================================================================= */
+      function bindEvents() {
+        // Stepper Navigation
+        el.stepBtns.forEach((btn) => {
+          btn.onclick = () => goToPage(Number(btn.dataset.goto));
+        });
+
+        // Global Language Selector
+        el.globalLang.onchange = () => {
+          state.language = el.globalLang.value;
+          saveState();
+          showToast(`Voice language set to ${el.globalLang.options[el.globalLang.selectedIndex].text}.`, 'green');
+        };
+
+        // Judge Quick Demo Fill Button
+        el.judgeDemoFillBtn.onclick = () => {
+          state.user.name = 'Ramesh Kumar';
+          state.user.ageCategory = '55 to 70 (Senior Citizen)';
+          state.user.phone = '9876543210';
+          state.user.gender = 'Male';
+          state.user.city = 'Kolkata';
+          state.user.chosenCategory = 'Senior Citizen (Full Working Demo)';
+          state.user.aboutMe = 'Retired teacher managing daily BP & sugar medicines, morning yoga, and Dr. Sharma follow-ups.';
+          state.guardian = { name: 'Rohit Sharma', phone: '9811223344', relation: 'Son' };
+          saveState();
+          syncPage1Inputs();
+          syncPage2Suggested();
+          syncGuardianInputs();
+          playChime('success');
+          showToast('Sample judge profile filled! Click "Register & Next →" or jump to Page 3.', 'green');
+        };
+
+        // Gender Pills
+        el.genderPills.forEach((pill) => {
+          pill.onclick = () => {
+            state.user.gender = pill.dataset.gender;
+            el.genderPills.forEach(p => p.classList.toggle('selected', p === pill));
+            saveState();
+          };
+        });
+
+        // Update suggested category live when age changes on Page 1
+        el.regAge.onchange = () => {
+          state.user.ageCategory = el.regAge.value;
+          const sug = suggestCategoryFromAge(el.regAge.value);
+          state.user.chosenCategory = sug;
+          saveState();
+        };
+
+        // All Individual Field Mic Buttons (Pages 1, 2, 3)
+        document.querySelectorAll('.field-mic').forEach((btn) => {
+          btn.onclick = () => {
+            const targetId = btn.dataset.target;
+            const kind = btn.dataset.type;
+
+            startFieldSpeechCapture(btn, (spoken) => {
+              if (kind === 'phone') {
+                const digits = parseSpokenPhone(spoken);
+                document.getElementById(targetId).value = digits;
+                showToast(`Filled phone digits: ${digits}`, 'green');
+              } else if (kind === 'age') {
+                const mapped = mapSpokenAgeToRange(spoken);
+                if (mapped) {
+                  el.regAge.value = mapped;
+                  state.user.ageCategory = mapped;
+                  state.user.chosenCategory = suggestCategoryFromAge(mapped);
+                  showToast(`Mapped spoken age "${spoken}" → ${mapped}`, 'green');
+                } else {
+                  showToast(`Heard "${spoken}". Please say a number like "65" or "10".`, 'red');
+                }
+              } else if (kind === 'gender') {
+                const low = spoken.toLowerCase();
+                let g = 'Other';
+                if (/female|woman|mahila|lady|girl|stri/.test(low)) g = 'Female';
+                else if (/male|man|purush|boy|gent/.test(low)) g = 'Male';
+                state.user.gender = g;
+                el.genderPills.forEach(p => p.classList.toggle('selected', p.dataset.gender === g));
+                showToast(`Gender selected: ${g}`, 'green');
+              } else if (kind === 'category') {
+                const low = spoken.toLowerCase();
+                if (/senior|elder|budha/.test(low)) el.userCategory.value = 'Senior Citizen (Full Working Demo)';
+                else if (/child|school|kid|bach/.test(low)) el.userCategory.value = 'Children / School Student (Full Working Demo)';
+                else if (/college/.test(low)) el.userCategory.value = 'College Student';
+                else if (/pregnant|medical/.test(low)) el.userCategory.value = 'Pregnant Women / Medical Condition';
+                else if (/work|pro|office/.test(low)) el.userCategory.value = 'Working Professional';
+                else el.userCategory.value = 'Other / Custom';
+                showToast(`Category set to: ${el.userCategory.value}`, 'green');
+              } else if (kind === 'relation') {
+                const low = spoken.toLowerCase();
+                if (/daughter|beti/.test(low)) el.relType.value = 'Daughter';
+                else if (/parent|mom|dad|maa|papa/.test(low)) el.relType.value = 'Parent';
+                else if (/neighbour|padosi/.test(low)) el.relType.value = 'Neighbour';
+                else if (/doctor/.test(low)) el.relType.value = 'Doctor';
+                else el.relType.value = 'Son';
+                showToast(`Relation selected: ${el.relType.value}`, 'green');
+              } else if (kind === 'append') {
+                const field = document.getElementById(targetId);
+                field.value = field.value.trim() ? `${field.value.trim()} ${spoken}` : spoken;
+                showToast(`Added voice note: "${spoken}"`, 'green');
+              } else {
+                const field = document.getElementById(targetId);
+                field.value = spoken;
+                showToast(`Filled: "${spoken}"`, 'green');
+              }
+            });
+          };
+        });
+
+        // Listen Box Buttons (Page 1 & Page 2)
+        el.listenPage1BoxBtn.onclick = () => {
+          const text = state.language === 'en-IN'
+            ? 'Personal Registration Box. Please fill or speak five details using the mic button on the right: Full Name, Age Category, 10-digit Phone Number, Gender, and City. Then click Register and Next.'
+            : 'Personal Registration Box. Kripya paanch jaankari bharein ya right side mein mic dabakar bolein: Poora Naam, Umr Category, Das anko ka Phone Number, Gender, aur Shahar. Phir neeche Register and Next button dabayein.';
+          el.listenPage1BoxBtn.classList.add('speaking');
+          speak(text, state.language, () => el.listenPage1BoxBtn.classList.remove('speaking'));
+        };
+
+        el.listenAboutDishaBtn.onclick = () => {
+          const text = state.language === 'en-IN'
+            ? 'What is Disha? One: Disha is a voice-first health and daily routine companion built for every Indian family. Two: People who cannot read English or type easily can simply speak to set reminders and fill details. Three: It speaks timely reminders for medicines, doctor visits, meals, yoga, study, and proper sleep. Four: If a senior citizen or patient misses an important reminder, Disha immediately alerts their family relative. Five: One simple voice app connects senior citizens, children, students, pregnant women, and working adults.'
+            : 'Disha kya hai aur yeh logon ki madad kaise karti hai? Pehla: Disha har Bharatiya parivar ke liye ek voice-first health aur daily routine saathi hai. Doosra: Jo log English nahi padh sakte ya type nahi kar sakte, weh sirf bolkar reminder aur details bhar sakte hain. Teesra: Yeh dawai, doctor visit, khana, yoga, padhai aur sone ka samay bolkar yaad dilati hai. Chautha: Agar koi senior citizen zaroori reminder miss kar de, toh Disha turant unke parivar ko alert karti hai. Paanchwa: Ek simple voice app poore parivar ko jorta hai.';
+          el.listenAboutDishaBtn.classList.add('speaking');
+          speak(text, state.language, () => el.listenAboutDishaBtn.classList.remove('speaking'));
+        };
+
+        el.listenPage2BoxBtn.onclick = () => {
+          const sug = el.suggestedCategoryText.textContent;
+          const text = state.language === 'en-IN'
+            ? `Tell Disha About You. Based on your age, Disha suggests ${sug}. You can change your category or speak about your daily health routine in the About Me box, then click Save and Next.`
+            : `Disha ko apne baare mein batayein. Aapki umr ke hisaab se Disha ne ${sug} sujhaya hai. Aap apni category chun sakte hain aur About Me box mein bolkar apna routine bata sakte hain. Phir Save and Next dabayein.`;
+          el.listenPage2BoxBtn.classList.add('speaking');
+          speak(text, state.language, () => el.listenPage2BoxBtn.classList.remove('speaking'));
+        };
+
+        el.listenBenefitsBtn.onclick = () => {
+          const text = state.language === 'en-IN'
+            ? 'Why Disha? It saves time with 3-second voice reminders, prevents missed medicines by speaking aloud in your language, alerts family relatives immediately on missed doses, builds healthy habits for children, works completely offline without paid APIs, and classifies every age group in one simple app.'
+            : 'Disha ke fayde: Sirf 3 second mein bolkar reminder lagayein, apni bhasha mein awaaz sun kar kabhi dawai na bhoolein, dose miss hone par parivar ko turant alert milega, bachchon ke liye padhai, khel aur sone ka sahi time banega, aur yeh bina kisi paid API ke offline chalta hai.';
+          el.listenBenefitsBtn.classList.add('speaking');
+          speak(text, state.language, () => el.listenBenefitsBtn.classList.remove('speaking'));
+        };
+
+        // Page 1 Submit -> Save & Jump to Page 2
+        el.page1Form.onsubmit = (e) => {
+          e.preventDefault();
+          const name = el.regName.value.trim();
+          const age = el.regAge.value;
+          const phone = el.regPhone.value.replace(/\D/g, '');
+          const city = el.regCity.value.trim();
+
+          if (!name) {
+            showToast('Please enter or speak your Full Name.', 'red');
+            el.regName.focus();
+            return;
+          }
+          if (!age) {
+            showToast('Please select or speak your Age Category.', 'red');
+            el.regAge.focus();
+            return;
+          }
+          if (phone.length < 10) {
+            showToast('Please enter a valid 10-digit Phone Number.', 'red');
+            el.regPhone.focus();
+            return;
+          }
+          if (!state.user.gender) {
+            state.user.gender = 'Male';
+          }
+          if (!city) {
+            showToast('Please enter or speak your City.', 'red');
+            el.regCity.focus();
+            return;
+          }
+
+          state.user.name = name;
+          state.user.ageCategory = age;
+          state.user.phone = phone;
+          state.user.city = city;
+          state.user.chosenCategory = suggestCategoryFromAge(age);
+          saveState();
+          playChime('success');
+          showToast(`Welcome ${name}! Moving to Page 2.`, 'green');
+          goToPage(2);
+        };
+
+        // Page 2 Back & Submit -> Save & Auto-open matching Working Mode on Page 3
+        el.backToPage1Btn.onclick = () => goToPage(1);
+
+        el.page2Form.onsubmit = (e) => {
+          e.preventDefault();
+          state.user.chosenCategory = el.userCategory.value;
+          state.user.aboutMe = el.aboutMeText.value.trim();
+
+          if (state.user.chosenCategory.toLowerCase().includes('children') || state.user.chosenCategory.toLowerCase().includes('school')) {
+            state.activeMode = 'child';
+          } else {
+            state.activeMode = 'senior';
+          }
+
+          saveState();
+          playChime('success');
+          showToast(`Profile saved! Opening ${state.activeMode === 'senior' ? 'Senior Citizen' : 'Children / Student'} live workspace.`, 'green');
+          goToPage(3);
+        };
+
+        // Page 3: Guardian Save Form
+        el.guardianForm.onsubmit = (e) => {
+          e.preventDefault();
+          const gName = el.relName.value.trim();
+          const gPhone = el.relPhone.value.replace(/\D/g, '');
+          if (!gName || gPhone.length < 10) {
+            showToast('Please enter Guardian Name and a valid 10-digit Emergency Phone No.', 'red');
+            return;
+          }
+          state.guardian = { name: gName, phone: gPhone, relation: el.relType.value };
+          addLog(state.activeMode, 'info', `Emergency Relative updated: ${gName} (${el.relType.value} — ${gPhone}).`);
+          saveState();
+          syncGuardianInputs();
+          renderComplianceAndLogs();
+          playChime('success');
+          showToast(`Emergency Relative Linked: ${gName} (${gPhone})`, 'green');
+        };
+
+        // Page 3: Natural Voice Reminder Bar
+        el.naturalVoiceMicBtn.onclick = () => {
+          startFieldSpeechCapture(el.naturalVoiceMicBtn, (spoken) => {
+            el.naturalVoiceInput.value = spoken;
+            processNaturalVoiceReminder(spoken);
+          });
+        };
+
+        el.naturalVoiceForm.onsubmit = (e) => {
+          e.preventDefault();
+          const cmd = el.naturalVoiceInput.value.trim();
+          if (!cmd) return;
+          el.naturalVoiceInput.value = '';
+          processNaturalVoiceReminder(cmd);
+        };
+
+        el.voiceChips.forEach((chip) => {
+          chip.onclick = () => {
+            el.naturalVoiceInput.value = chip.dataset.cmd;
+            processNaturalVoiceReminder(chip.dataset.cmd);
+          };
+        });
+
+        // Page 3: Working Mode Tabs (Senior Citizen vs Children / Student)
+        [el.tabSenior, el.tabChild].forEach((tab) => {
+          tab.onclick = () => {
+            stopActiveRinging();
+            el.emergencyAlertCard.classList.remove('visible');
+            state.activeMode = tab.dataset.mode;
+            saveState();
+            renderWorkspace();
+          };
+        });
+
+        // Other Categories Preview Modal
+        let activeModalText = '';
+        el.otherCatBtns.forEach((btn) => {
+          btn.onclick = () => {
+            const info = OTHER_CATEGORY_INFO[btn.dataset.other];
+            if (!info) return;
+            el.otherModalTitle.textContent = info.title;
+            el.otherModalDesc.textContent = info.desc;
+            el.otherModalExamples.innerHTML = `<ul style="margin:0; padding-left:18px;">${info.bullets.map(b => `<li style="margin-bottom:5px; font-weight:600;">${escapeHtml(b)}</li>`).join('')}</ul>`;
+            activeModalText = `${info.title}. ${info.desc}`;
+            el.otherCatModal.classList.add('open');
+          };
+        });
+
+        const closeOtherModal = () => {
+          el.otherCatModal.classList.remove('open');
+          window.speechSynthesis?.cancel();
+        };
+        el.closeOtherModalBtn.onclick = closeOtherModal;
+        el.otherModalCloseBtn.onclick = closeOtherModal;
+        el.otherCatModal.onclick = (e) => { if (e.target === el.otherCatModal) closeOtherModal(); };
+        el.otherModalListenBtn.onclick = () => speak(activeModalText, 'en-IN');
+
+        // Page 3: Add Custom Reminder Form
+        el.addReminderForm.onsubmit = (e) => {
+          e.preventDefault();
+          const title = el.customTaskTitle.value.trim();
+          const type = el.customTaskType.value;
+          const time = el.customTaskTime.value;
+          if (!title || !time) return;
+
+          state.schedules[state.activeMode].push({
+            id: Date.now(),
+            time,
+            title,
+            type,
+            status: 'pending'
+          });
+          state.schedules[state.activeMode].sort((a, b) => a.time.localeCompare(b.time));
+          addLog(state.activeMode, 'info', `Added custom reminder: ${formatTime12h(time)} — ${title} (${type}).`);
+          el.customTaskTitle.value = '';
+          saveState();
+          renderWorkspace();
+          playChime('success');
+          showToast(`Added "${title}" at ${formatTime12h(time)}.`, 'green');
+        };
+
+        // Reset Default Reminders for Active Mode
+        el.resetActiveScheduleBtn.onclick = () => {
+          stopActiveRinging();
+          el.emergencyAlertCard.classList.remove('visible');
+          state.schedules[state.activeMode] = state.activeMode === 'senior'
+            ? DEFAULT_SENIOR_REMINDERS.map(r => ({ ...r }))
+            : DEFAULT_CHILD_REMINDERS.map(r => ({ ...r }));
+          addLog(state.activeMode, 'info', 'Schedule restored to clean demo defaults.');
+          saveState();
+          renderWorkspace();
+          showToast('Default schedule restored.', 'green');
+        };
+
+        // Live Ringing Panel Buttons
+        el.replyByVoiceBtn.onclick = () => {
+          startFieldSpeechCapture(el.replyByVoiceBtn, (spoken) => {
+            const low = spoken.toLowerCase();
+            if (/haan|kar liya|le li|done|yes|ok|ho gaya|finished|taken|kha liya/.test(low)) {
+              confirmCurrentOrItemDone(null, `Voice: "${spoken}"`);
+            } else {
+              showToast(`Heard "${spoken}". Marking reminder done or tap Simulate Missed to test alert.`, 'green');
+              confirmCurrentOrItemDone(null, `Voice: "${spoken}"`);
+            }
+          });
+        };
+
+        el.confirmDoneBtn.onclick = () => confirmCurrentOrItemDone(null, 'Tap Button');
+        el.simulateMissedBtn.onclick = () => escalateMissedReminder(null);
+
+        el.dismissAlertBtn.onclick = () => {
+          el.emergencyAlertCard.classList.remove('visible');
+          el.ringingCard.classList.remove('alert-mode');
+          el.ringStatusPill.className = 'ring-pill';
+          el.ringStatusPill.textContent = 'Alert Resolved';
+          addLog(state.activeMode, 'safe', `Guardian ${state.guardian.name} marked alert resolved.`);
+          saveState();
+          renderComplianceAndLogs();
+          showToast('Emergency alert resolved cleanly.', 'green');
+        };
+
+        el.clearLogBtn.onclick = () => {
+          state.logs[state.activeMode] = [];
+          saveState();
+          renderComplianceAndLogs();
+        };
+      }
+
+      /* =======================================================================
+         12. INITIALIZE APPLICATION
+         ======================================================================= */
+      function init() {
+        el.globalLang.value = state.language || 'hi-IN';
+        syncPage1Inputs();
+        syncPage2Suggested();
+        syncGuardianInputs();
+        bindEvents();
+        goToPage(state.currentPage || 1);
+
+        // Start live 20-second clock checker for genuine real-time schedule firing
+        updateLiveClockAndCheckSchedule();
+        setInterval(updateLiveClockAndCheckSchedule, 20000);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
